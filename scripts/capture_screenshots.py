@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
 import socket
 import subprocess
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -18,18 +20,19 @@ ASSETS_DIR = ROOT / "docs" / "assets"
 EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
 SHOTS = [
-    ("http://127.0.0.1:8501/?page=overview", "01-rag-overview.png", 10000),
-    ("http://127.0.0.1:8501/?page=chat", "02-rag-chat.png", 8000),
-    ("http://127.0.0.1:8501/?page=knowledge", "03-rag-knowledge.png", 8000),
-    ("http://127.0.0.1:8501/?page=metrics", "04-rag-metrics.png", 8000),
-    ("http://127.0.0.1:8000/docs", "05-api-docs.png", 3000),
+    # 第一个页面用于完成 Streamlit 首次加载，避免侧栏/布局动画被截进 README 图片。
+    ("http://127.0.0.1:8501/?page=chat", "02-rag-chat.png", 12000),
+    ("http://127.0.0.1:8501/?page=overview", "01-rag-overview.png", 15000),
+    ("http://127.0.0.1:8501/?page=metrics", "04-rag-metrics.png", 12000),
+    ("http://127.0.0.1:8501/?page=knowledge", "03-rag-knowledge.png", 15000),
 ]
 
 
 def main() -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     port = _free_port()
-    user_data_dir = ROOT / "data" / "demo_runtime" / "edge-profile"
+    # 每次截图使用全新 profile，避免上一次的侧栏折叠 / 会话状态影响画面。
+    user_data_dir = Path(tempfile.mkdtemp(prefix="knowresearch_edge_"))
     process = subprocess.Popen(
         [
             str(EDGE),
@@ -39,7 +42,7 @@ def main() -> None:
             "--hide-scrollbars",
             f"--remote-debugging-port={port}",
             f"--user-data-dir={user_data_dir}",
-            "--window-size=1440,1000",
+            "--window-size=1600,1000",
             "about:blank",
         ],
         stdout=subprocess.DEVNULL,
@@ -50,11 +53,12 @@ def main() -> None:
         websocket_url = _page_websocket_url(port)
         with connect(websocket_url, max_size=None) as ws:
             _send(ws, "Page.enable")
+            _send(ws, "Runtime.enable")
             _send(
                 ws,
                 "Emulation.setDeviceMetricsOverride",
                 {
-                    "width": 1440,
+                    "width": 1600,
                     "height": 1000,
                     "deviceScaleFactor": 1,
                     "mobile": False,
@@ -64,6 +68,21 @@ def main() -> None:
                 print(f"capture: {url}")
                 _send(ws, "Page.navigate", {"url": url})
                 time.sleep(wait_ms / 1000)
+                _send(
+                    ws,
+                    "Runtime.evaluate",
+                    {
+                        "expression": (
+                            "window.scrollTo(0, 0);"
+                            "document.documentElement.scrollLeft = 0;"
+                            "document.body.scrollLeft = 0;"
+                            "document.querySelectorAll('*').forEach(function (el) {"
+                            "  try { if (el.scrollLeft) el.scrollLeft = 0; } catch (e) {}"
+                            "});"
+                        )
+                    },
+                )
+                time.sleep(0.8)
                 result = _send(
                     ws,
                     "Page.captureScreenshot",
@@ -78,6 +97,7 @@ def main() -> None:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             process.kill()
+        shutil.rmtree(user_data_dir, ignore_errors=True)
 
 
 def _send(ws, method: str, params: dict | None = None) -> dict:

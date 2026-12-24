@@ -2,6 +2,9 @@
 
 面向科研论文场景的纯 RAG 知识库问答系统。
 
+当前版本：**v1.0.0**。评估与限制见 [docs/EVALUATION.md](docs/EVALUATION.md) 与
+[docs/SPOT_CHECK.md](docs/SPOT_CHECK.md)。
+
 ```text
 PDF / Word
   → 结构解析与标题级切块
@@ -28,6 +31,19 @@ PDF / Word
 - trace、阶段耗时、请求指标与 30 条 RAG 评估集
 - 90 条带 chunk/页码真值的 v2 评估集与检索基线脚本
 - FastAPI API 与 Streamlit 项目展示页面
+- 真实服务 10 步端到端验收脚本 `scripts/acceptance.py`
+
+## 评估结果（v1.0.0）
+
+| 评估 | 结果 |
+|---|---|
+| v1 端到端（30 题） | Hit Rate 1.0 / 引用准确率 0.98 / 无答案准确率 1.0 / 失败率 0 |
+| v2 端到端（90 题） | Hit Rate 1.0 / 证据 chunk 召回 0.8676 / 证据页召回 0.9191 / 引用准确率 0.9637 / 无答案准确率 0.9545 / 失败率 0 |
+| v2 纯检索（68 题） | hybrid_rerank 证据 chunk 召回@5 0.8676 / 证据页召回@5 0.9118 |
+| 延迟（v2） | 文本题 P95 10.64s / 视觉题 P95 64.58s / 全量 P95 20.95s（仅记录） |
+
+完整方法、分题型结果和 20 条人工抽检见
+[docs/EVALUATION.md](docs/EVALUATION.md)、[docs/SPOT_CHECK.md](docs/SPOT_CHECK.md)。
 
 ## 页面展示
 
@@ -112,6 +128,8 @@ python scripts\backfill_visuals.py
 ```powershell
 python -m pytest
 python scripts\run_eval.py --limit 10
+python scripts\run_eval.py --eval-path data\eval\qa_set_v2.jsonl
+python scripts\run_retrieval_eval.py
 ```
 
 v2 评估使用同一批论文，论文本身不入库；语料清单见
@@ -128,8 +146,32 @@ $env:RUN_P1_INTEGRATION="1"
 python -m pytest
 ```
 
-测试覆盖文档解析、视觉锚点抽取与入库、检索、重排、引用、图文/流式问答、
-模型路径、向量维度、前端页面，以及 PostgreSQL / Redis 集成测试。
+离线测试 118 条；设置 `RUN_P1_INTEGRATION=1` 后共 123 条。覆盖文档解析、
+视觉锚点抽取与入库、检索、重排、引用、图文/流式问答、评估运行器、模型路径、
+向量维度、前端页面，以及 PostgreSQL / Redis 集成测试。
+
+## 验收
+
+启动服务并确保知识库至少 3 篇文档后：
+
+```powershell
+python scripts\acceptance.py
+```
+
+脚本会依次检查 readiness、知识库、示例上传与去重、文本问答与引用、视觉证据与资产、
+无答案拒答、多轮会话、trace 和 Streamlit 健康状态。完整记录见
+[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+
+## 已知限制（v1.0）
+
+- 视觉抽取基于 PyMuPDF 启发式，未接入 OCR / Docling / MinerU；扫描件与精确 bbox 裁图不支持。
+- 不包含文档删除 / 覆盖 / 重建索引（计划在 v1.1）；当前支持上传、列表和哈希去重。
+- 不包含认证、多租户、限流和审计；适合本地展示与评估，不作为公网多用户服务。
+- v2 对比题证据 chunk 召回仅 0.2、证据页召回 0.55；可通过查询拆分或按文档保多样性改进。
+- 视觉题走 VLM，延迟显著高于文本题；延迟按文本 / 视觉拆分，全量 P95 仅记录。
+- 无答案识别依赖固定前缀，语义拒答可能漏计（见 [docs/SPOT_CHECK.md](docs/SPOT_CHECK.md)）。
+- 评估语料不随仓库分发；复现指标需准备同一批论文（见 `data/eval/corpus_manifest.json`）。
+- Embedding / Reranker 在本机 CPU 运行，延迟受硬件影响。
 
 如果已有旧版本数据库，并且启动时提示向量表维度不一致，请备份后重建纯 RAG
 数据库，不要删除 `data/raw`、`data/processed` 或模型目录。
@@ -172,3 +214,11 @@ scripts/             # 环境、启动、导入、验证与评估脚本
 - 运行文件：`data/files/`
 
 论文、模型权重、运行数据与 `.env` 均被 Git 忽略。
+
+## 项目文档
+
+- [完成定义（Definition of Done）](docs/DEFINITION_OF_DONE.md)
+- [开发计划](docs/DEVELOPMENT_PLAN.md)
+- [评估说明与结果](docs/EVALUATION.md)
+- [20 条人工抽检](docs/SPOT_CHECK.md)
+- [真实服务验收记录](docs/ACCEPTANCE.md)

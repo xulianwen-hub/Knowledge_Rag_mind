@@ -1,6 +1,6 @@
 # KnowResearch v1.0 开发计划（作品集版）
 
-> 状态：**已批准；M1、M2 已完成，M3 待开始（2026-12-24）。**
+> 状态：**已批准；M1、M2、M3 本地完成（2026-12-24）；远端推送与 CI 受网络限制待办。**
 > 配套完成标准：[DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md)
 
 ## 0. 计划原则
@@ -188,6 +188,7 @@ python scripts\run_eval.py
 - 推送 `rag-only` 分支；
 - 在 `rag-only` 上打 tag `v1.0.0`，写 Release Notes（功能、指标、已知限制、启动方式）；
 - 退出条件：远端可见 tag 与 Release；CI 绿；`git status` 干净。
+- 当前状态：本地提交与 tag 已完成；当前环境无法访问 github.com:443，推送与 CI 尚未完成。
 
 ### T3.5 最终验收
 
@@ -226,4 +227,4 @@ python scripts\run_eval.py
 
 1. 分支策略：v1.0 保持在 `rag-only`，不合并 `main`；完成后推送 `rag-only` 并打 tag。
 2. 示例：仓库内置一份小型合成示例 `data/samples/sample_paper.pdf`，统一用于离线冒烟和端到端验收。
-3. 执行顺序：按 M1 → M2 → M3 执行；M1、M2 已完成，下一步从 M3 开始。
+3. 执行顺序：按 M1 → M2 → M3 执行；三个阶段本地均已完成，仅剩远端推送与 CI 确认。

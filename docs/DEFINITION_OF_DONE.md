@@ -170,7 +170,7 @@ python -m pytest
 - 启动脚本与依赖清单可复现；
 - 许可证与 Git 仓库可公开访问。
 
-## 6. 当前状态（2026-12-24，M2 完成后快照）
+## 6. 当前状态（2026-12-24，M3 完成后快照）
 
 ### 已完成
 
@@ -185,24 +185,24 @@ python -m pytest
 | v2 端到端评估 | 90 题，hit 1.0 / chunk 0.8676 / page 0.9191 / citation 0.9637 / no-answer 0.9545 / failure 0；文本 P95 10.64s / 视觉 P95 64.58s |
 | v2 纯检索评估 | 68 题，hybrid_rerank chunk@5 0.8676 / page@5 0.9118 |
 | 评估文档 | `docs/EVALUATION.md` 记录 v1 / v2 / 检索结果与门槛 |
-| 前端与截图 | 四个页面代码与 5 张截图已存在 |
-| 运行脚本 | setup_env / up / down / seed / smoke / status / run_eval / run_retrieval_eval 齐全 |
+| 真实服务端到端验收 | `scripts/acceptance.py` → `ACCEPTANCE OK (10/10)`，记录见 `docs/ACCEPTANCE.md` |
+| 人工抽检 20 条 | 17 通过、2 部分通过、1 未通过；记录见 `docs/SPOT_CHECK.md` |
+| 版本与发布物 | v1.0.0；README 指标与限制、Release Notes 已更新 |
+| 前端与截图 | 四个页面与 API 文档截图已按当前 UI 重拍 |
+| 代码清理 | 旧空包、失效 docstring、空 requirements 目录已清理 |
+| 运行脚本 | setup_env / up / down / seed / smoke / status / run_eval / run_retrieval_eval / acceptance 齐全 |
 
 ### 尚未完成 / 有风险
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 真实服务端到端验收 | ❌ | 尚无自动化脚本与验收记录（M3） |
-| 人工抽检 20 条 | ❌ | 尚未执行（M3） |
-| 版本发布 | ⚠️ | `rag-only` 已提交到 M1；M2 改动待提交，尚无 v1.0.0 tag 与 Release Notes |
-| 指标文档化 | ⚠️ | 评估文档已就绪；README 尚未写入实测指标（M3） |
-| 代码清理 | ✅ | 旧空包、失效 docstring、空 requirements 目录已清理；历史 milestone 注释保留 |
+| 远端推送与 CI | ⚠️ | 当前环境无法访问 github.com:443；`rag-only` 与 `v1.0.0` tag 尚未推送，GitHub Actions 未触发 |
 
 ## 7. 里程碑
 
 - **M1 工程可复现（已完成）**：提交当前重构、修复无 Key 配置、清理残留、离线测试与 smoke 在干净环境通过。
 - **M2 质量达标（已完成）**：启动 Docker 跑集成测试；跑通 v2 90 题端到端并达到第 3 节门槛；检索基线不回归。
-- **M3 发布收口**：完成真实服务端到端验收、补齐 README 指标与限制、更新截图、打 `v1.0.0` tag。
+- **M3 发布收口（本地完成）**：完成真实服务端到端验收、补齐 README 指标与限制、更新截图、本地打 `v1.0.0` tag；远端推送与 CI 待网络恢复。
 
 ## 8. 最终验收清单
 
@@ -211,9 +211,10 @@ python -m pytest
 - [x] v2 90 题端到端报告达到全部门槛
 - [x] v2 纯检索四阶段报告产出完整，hybrid_rerank 达到门槛；诊断阶段波动已记录
 - [x] v1 30 题回归报告达到全部门槛
-- [ ] 真实服务端到端验收 10 步全部通过
-- [ ] 人工抽检 20 条，引用可追溯、无编造
-- [ ] README / 截图 / 限制说明 / 指针与代码一致
-- [ ] 代码已提交，CI 全绿，打 tag `v1.0.0` 并附 Release Notes
+- [x] 真实服务端到端验收 10 步全部通过
+- [x] 人工抽检 20 条，引用可追溯、无编造
+- [x] README / 截图 / 限制说明 / 指针与代码一致
+- [x] 代码已提交，本地 tag `v1.0.0` 已打，Release Notes 已写
+- [ ] 推送 `rag-only` 与 tag 到远端并确认 CI 全绿（当前 GitHub 443 不可达）
 
-全部勾选 = 项目开发完成。
+**本地开发与验收全部完成；仅剩远端推送与 CI 确认。**

@@ -30,7 +30,7 @@ def create_app(
 ) -> FastAPI:
     app = FastAPI(
         title="KnowResearch RAG API",
-        version="0.2.0",
+        version="1.0.0",
         description="科研文档解析、混合检索、重排、引用生成与 RAG 评估。",
     )
     app.add_middleware(
