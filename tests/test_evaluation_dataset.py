@@ -16,6 +16,30 @@ from knowresearch.evaluation import (
 ROOT = Path(__file__).resolve().parents[1]
 EVAL_PATH = ROOT / "data" / "eval" / "qa_set.jsonl"
 EVAL_V2_PATH = ROOT / "data" / "eval" / "qa_set_v2.jsonl"
+CORPUS_MANIFEST = ROOT / "data" / "eval" / "corpus_manifest.json"
+
+
+def _corpus_titles() -> set[str]:
+    """评估语料中的文件名。
+
+    优先读取入库的语料清单，这样 CI 不需要本地论文也能做标题校验；
+    清单缺失时回退到本地 data/processed。
+    """
+    if CORPUS_MANIFEST.exists():
+        data = json.loads(CORPUS_MANIFEST.read_text(encoding="utf-8"))
+        return {
+            item["filename"]
+            for item in data.get("files", [])
+            if item.get("filename")
+        }
+    processed_dir = ROOT / "data" / "processed"
+    if not processed_dir.exists():
+        return set()
+    return {
+        path.name
+        for path in processed_dir.iterdir()
+        if path.suffix.lower() in {".pdf", ".docx"}
+    }
 
 
 def test_load_eval_set():
@@ -35,14 +59,12 @@ def test_eval_set_stats():
 
 
 def test_eval_expected_documents_exist():
-    processed = {
-        path.name
-        for path in (ROOT / "data" / "processed").iterdir()
-        if path.suffix.lower() in {".pdf", ".docx"}
-    }
+    corpus_titles = _corpus_titles()
+    if not corpus_titles:
+        pytest.skip("缺少评估语料清单和本地论文")
     for case in load_eval_cases(EVAL_PATH):
         for title in case.expected_document_titles:
-            assert title in processed, f"{case.id} 引用了不存在的文档: {title}"
+            assert title in corpus_titles, f"{case.id} 引用了不存在的文档: {title}"
 
 
 def test_load_eval_v2_set():
@@ -71,14 +93,12 @@ def test_load_eval_v2_set():
 
 
 def test_eval_v2_expected_documents_exist():
-    processed = {
-        path.name
-        for path in (ROOT / "data" / "processed").iterdir()
-        if path.suffix.lower() in {".pdf", ".docx"}
-    }
+    corpus_titles = _corpus_titles()
+    if not corpus_titles:
+        pytest.skip("缺少评估语料清单和本地论文")
     for case in load_eval_cases(EVAL_V2_PATH):
         for title in case.expected_document_titles:
-            assert title in processed, f"{case.id} 引用了不存在的文档: {title}"
+            assert title in corpus_titles, f"{case.id} 引用了不存在的文档: {title}"
 
 
 def test_invalid_case_raises():
