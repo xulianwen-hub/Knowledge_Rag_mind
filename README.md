@@ -1,237 +1,164 @@
 # 知研 KnowResearch
 
-面向研究生 / 学者的科研知识库 Agent：多源文档解析、混合检索、引用溯源、三层记忆、技能沉淀、工具层和 MCP 扩展。
+面向科研论文场景的纯 RAG 知识库问答系统。
 
-![tests](https://img.shields.io/badge/tests-204%20passed-brightgreen)
-![python](https://img.shields.io/badge/python-3.11-blue)
-![frontend](https://img.shields.io/badge/frontend-Streamlit-red)
-![api](https://img.shields.io/badge/api-FastAPI-009688)
-![license](https://img.shields.io/badge/license-MIT-green)
+```text
+PDF / Word
+  → 结构解析与标题级切块
+  → 图/表/公式视觉锚点（入库只保存裁图与锚点，不做 VLM 理解）
+  → PostgreSQL + pgvector
+  → pgvector 语义召回 + BM25 全文召回
+  → RRF 融合
+  → BGE Reranker
+  → 上下文预算控制
+  → 文本 / 图文证据交给 DeepSeek 或 VLM
+  → 带页码与视觉证据的流式回答
+```
 
-<img width="1280" height="800" alt="image" src="https://github.com/user-attachments/assets/7937783e-923c-4cfb-8c84-265c47f2bf1e" />
+项目聚焦检索增强生成，不包含 Agent、技能系统、长期用户画像、工具调用或 MCP。
 
-## 项目亮点
+## 功能
 
-- **Agentic 编排**：六类意图路由（闲聊 / 单文档问答 / 对比 / 调研 / 记忆 / 辅助产出）+ ReAct 主循环 + CRAG 式检索质量反思 + 查询分解
-- **RAG 主链路**：PDF / Word 解析 → 切块 → 向量 + BM25 → RRF 融合 → rerank → 带引用生成
-- **三层记忆**：Redis 短期记忆、PostgreSQL 长期画像、候选画像审核
-- **技能沉淀**：从 traces 抽取候选技能、回放验证、审核、注入、反馈和版本回滚
-- **可插拔工具层**：本地混合检索 / 长期记忆 / arXiv / BibTeX + MCP stdio / streamable HTTP 工具
-- **可观测性**：trace_id、阶段耗时、token、运行指标、健康检查
-- **可演示前端**：Streamlit 问答、上传、记忆管理、技能管理
+- PDF / Word 文档解析、标题级切块、哈希去重和对象存储
+- pgvector 语义检索与 BM25 全文检索
+- RRF 融合、BGE Reranker 重排和上下文预算控制
+- DeepSeek 生成、SSE 流式输出和页码级引用
+- 图/表/公式懒处理：入库保存页面裁图与文本锚点，检索命中后按需交给 VLM
+- Redis 多轮会话、滑动窗口和超长历史摘要
+- trace、阶段耗时、请求指标与 30 条 RAG 评估集
+- 90 条带 chunk/页码真值的 v2 评估集与检索基线脚本
+- FastAPI API 与 Streamlit 项目展示页面
 
-## 界面截图
+## 页面展示
 
-### 问答与引用
+### 项目概览
 
-![问答](docs/assets/01-demo-chat.png)
+![RAG 项目概览](docs/assets/01-rag-overview.png)
 
-### 记忆管理
+### 知识库
 
-![记忆管理](docs/assets/02-memory.png)
+![RAG 知识库](docs/assets/03-rag-knowledge.png)
 
-### 技能管理
+### 运行指标
 
-![技能管理](docs/assets/03-skills.png)
+![RAG 运行指标](docs/assets/04-rag-metrics.png)
 
-### 知识库上传
+## 环境准备
 
-![知识库](docs/assets/04-knowledge.png)
+要求 Python 3.11+、Docker Desktop。项目使用本地 BGE 模型，并支持直接读取
+Hugging Face cache 内的完整 snapshot。
 
-### API 文档
+```powershell
+python scripts/setup_env.py
+.\.venv\Scripts\Activate.ps1
+```
 
-![API](docs/assets/05-api-docs.png)
+复制 `.env.example` 并填写 `DEEPSEEK_API_KEY`（如果尚未创建 `.env`）。视觉问答还需要配置
+`VLM_API_KEY`、`VLM_BASE_URL`、`VLM_MODEL`（OpenAI 兼容的多模态 endpoint）。
+
+不依赖 Docker 和外部 API 的离线验证：
+
+```powershell
+python scripts\smoke.py
+```
+
+## 启动
+
+```powershell
+python scripts\up.py
+```
+
+访问：
+
+- 页面：http://127.0.0.1:8501
+- API 文档：http://127.0.0.1:8000/docs
+- 就绪检查：http://127.0.0.1:8000/health/ready
+
+导入少量真实论文：
+
+```powershell
+python scripts\seed.py --limit 3
+```
+
+停止服务：
+
+```powershell
+python scripts\down.py
+```
+
+### 视觉证据（懒处理）
+
+- 入库时从 PDF 中启发式抽取图/表标题和公式行，保存页面 PNG 与文本 anchor chunk；
+  **不对图表/公式做 VLM 描述或格式转换**。
+- 检索命中视觉 anchor，或正文引用了相关图/表/公式编号时，把文字证据与页面裁图一起交给 VLM
+  生成回答；`/chat` 返回的引用包含 `block_type`、`label`、`page`、`asset_key`。
+- 图片通过 `GET /visual-assets/{chunk_id}` 读取，Streamlit 会在引用下方展示图片。
+- 如果 VLM 未配置，视觉问题会回退到文本证据路径。
+- 视觉问答会把命中的页面图片发送到配置的 VLM endpoint，请按数据合规要求配置。
+- 已入库但没有视觉锚点的历史文档，可以补建（不重切、不重嵌正文）：
+
+```powershell
+python scripts\backfill_visuals.py
+```
+
+当前视觉抽取是基于 PyMuPDF 的启发式实现，暂未接入 Docling/MinerU 等版面解析器；
+扫描件 OCR 和精确的 bbox 裁图仍属于后续增强范围。
+
+## 测试与评估
+
+```powershell
+python -m pytest
+python scripts\run_eval.py --limit 10
+```
+
+启动 PostgreSQL 和 Redis 后，可同时运行真实集成测试：
+
+```powershell
+$env:RUN_P1_INTEGRATION="1"
+python -m pytest
+```
+
+测试覆盖文档解析、视觉锚点抽取与入库、检索、重排、引用、图文/流式问答、
+模型路径、向量维度、前端页面，以及 PostgreSQL / Redis 集成测试。
+
+如果已有旧版本数据库，并且启动时提示向量表维度不一致，请备份后重建纯 RAG
+数据库，不要删除 `data/raw`、`data/processed` 或模型目录。
 
 ## 架构
 
 ```mermaid
-flowchart TB
-    UI[Streamlit 前端] --> API[FastAPI 服务层]
-    API --> AGENT[AgentEngine]
-
-    AGENT --> ROUTER[六类意图路由]
-    ROUTER -->|闲聊| DIRECT[直答]
-    ROUTER -->|单文档| QA[QAEngine 快路径]
-    ROUTER -->|对比/调研/记忆| REACT[ReAct 主循环]
-    REACT --> TOOLS[工具层]
-    TOOLS --> LOCAL[本地知识库工具]
-    TOOLS --> MEMTOOL[长期记忆工具]
-    TOOLS --> ARXIV[arXiv 搜索]
-    TOOLS --> BIBTEX[BibTeX 生成]
-    TOOLS --> MCP[MCP 工具]
-    REACT --> REFLECT[CRAG 检索反思]
-
-    QA --> RET[混合检索 Retriever]
-    RET --> VEC[pgvector 向量检索]
-    RET --> BM25[BM25 全文检索]
-    RET --> RR[RRF 融合]
-    RR --> RERANK[BGE Reranker]
-
-    QA --> MEM[记忆系统]
-    MEM --> REDIS[(Redis 短期记忆)]
-    MEM --> PG[(PostgreSQL 长期画像)]
-
-    QA --> SKILL[技能系统]
-    SKILL --> PGS[(PostgreSQL 技能库)]
-
-    QA --> LLM[LLM Provider]
-    QA --> TRACE[Trace / Metrics]
+flowchart LR
+    UI[Streamlit] --> API[FastAPI]
+    API --> QA[QAEngine]
+    QA --> RET[Retriever]
+    RET --> VEC[(pgvector)]
+    RET --> BM25[BM25]
+    RET --> RRF[RRF]
+    RRF --> RR[BGE Reranker]
+    RR --> CFG[引用与上下文]
+    CFG --> LLM[DeepSeek]
+    CFG --> VLM[VLM 图文回答]
+    VLM --> LLM
 ```
 
-## 快速开始
-
-### 1. 启动 Demo
-
-```powershell
-python scripts/up.py
-```
-
-该命令会：
-
-1. 启动 PostgreSQL + Redis
-2. 初始化演示文档、画像和技能
-3. 启动 FastAPI
-4. 启动 Streamlit
-
-访问：
+核心目录：
 
 ```text
-http://localhost:8501
-http://localhost:8000/docs
+src/knowresearch/
+├── ingestion/       # 文档解析与切块
+├── core/            # 检索、重排、引用、生成与 QAEngine
+├── adapters/        # PostgreSQL、Redis、PDF/Word 与模型适配器
+├── evaluation/      # 检索与引用评估
+└── api/             # FastAPI
+frontend/            # Streamlit 展示页
+scripts/             # 环境、启动、导入、验证与评估脚本
 ```
 
-检查状态：
+## 数据隔离
 
-```powershell
-python scripts/status.py
-```
+- 原始论文：`data/raw/`
+- 解析资料：`data/processed/`
+- 模型权重：`models/`
+- 运行文件：`data/files/`
 
-停止：
-
-```powershell
-python scripts/down.py
-```
-
-### 2. Demo 模式说明
-
-演示模式：
-
-```text
-DEMO_MODE=1
-```
-
-特点：
-
-- 使用 Mock Embedding / Reranker
-- 使用本地 Demo LLM
-- 不依赖 GPU
-- 不依赖 DeepSeek API Key
-- 使用独立 `chunk_vectors_demo` 表
-
-正式模式：
-
-```text
-DEMO_MODE=false
-```
-
-正式模式使用本地 BGE 和 DeepSeek API。
-
-## 核心流程
-
-```text
-文档上传
-  → 解析 / 切块 / hash 去重
-  → PostgreSQL 文档存储
-  → pgvector 向量索引
-  → BM25 全文索引
-  → 混合检索 + RRF + rerank
-  → 带引用生成
-  → trace / metrics
-  → 记忆候选 / 技能候选
-  → 人工审核
-```
-
-## 技术栈
-
-| 层 | 技术 |
-|---|---|
-| 语言 | Python 3.11 |
-| 核心模型 | BGE Embedding / BGE Reranker |
-| 生成模型 | DeepSeek API |
-| 数据库 | PostgreSQL + pgvector |
-| 缓存 / 短期记忆 | Redis |
-| API | FastAPI |
-| 前端 | Streamlit |
-| 工具协议 | MCP |
-| 测试 | pytest |
-
-## 目录结构
-
-```text
-knowresearch/
-├── frontend/                 # Streamlit 前端
-├── scripts/                  # 演示、入库、评估脚本
-├── src/knowresearch/
-│   ├── api/                  # FastAPI
-│   ├── core/
-│   │   ├── ports/            # 端口接口
-│   │   ├── schemas/          # 数据 schema
-│   │   ├── retrieval/        # 检索 / RRF / rerank
-│   │   └── generation/       # prompt / 答案生成
-│   ├── adapters/             # SQLite / PostgreSQL / Redis / MCP / 模型适配器
-│   ├── ingestion/            # 解析 / 切块 / 入库
-│   ├── memory/               # 画像抽取 / 审核 / 注入
-│   ├── skills/               # 技能抽取 / 回放 / 生命周期
-│   ├── tools/                # 工具层 / MCP
-│   └── evaluation/           # 评估集 / 指标 / 实验
-├── data/eval/                # 评估集
-├── docs/                     # 文档和截图
-└── tests/                    # 测试
-```
-
-## 测试
-
-```powershell
-python -m pytest tests -q
-```
-
-当前状态：
-
-```text
-204 passed
-```
-
-## 评估
-
-运行评估集：
-
-```powershell
-python scripts/run_eval.py --limit 10
-```
-
-指标包括：
-
-- Hit Rate
-- Recall@K
-- MRR
-- nDCG@10
-- 引用准确率
-- 引用覆盖率
-- 无答案准确率
-- 失败率
-- P95 延迟
-
-## 已知限制
-
-- 演示模式使用 Mock Embedding / Reranker，重点展示链路，不代表最终检索质量
-- 真实模型对比实验尚未运行
-- 生产部署所需的认证、权限和备份恢复仍需补充
-- License：MIT
-
-## 后续规划
-
-- 运行完整 62 篇论文的真实评估
-- 完成 embedding / reranker 对比实验
-- 增加真实演示视频
-- 完善错误分类和告警
-- 补充生产部署文档
+论文、模型权重、运行数据与 `.env` 均被 Git 忽略。

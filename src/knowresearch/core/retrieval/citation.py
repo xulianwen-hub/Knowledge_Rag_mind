@@ -5,7 +5,7 @@ Document（文件名）和 SectionBlock（章节标题、页码范围），
 才能在生成答案时标注清晰的引用来源。
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from knowresearch.core.ports import DocumentStorePort
 from knowresearch.core.schemas import Chunk
@@ -22,8 +22,10 @@ class Citation(BaseModel):
     page: int = 0
     content: str = ""
     index: int = 0
-    chunk_type: str = ""
-    image_key: str = ""
+    block_type: str = ""
+    label: str = ""
+    bbox: list[float] = Field(default_factory=list)
+    asset_key: str = ""
 
 
 class CitationBuilder:
@@ -51,8 +53,10 @@ class CitationBuilder:
                 page=chunk.page,
                 content=chunk.content,
                 index=index,
-                chunk_type=chunk.metadata.get("chunk_type", ""),
-                image_key=chunk.metadata.get("image_key", ""),
+                block_type=str(chunk.metadata.get("block_type", "")),
+                label=str(chunk.metadata.get("label", "")),
+                bbox=list(chunk.metadata.get("bbox") or []),
+                asset_key=str(chunk.metadata.get("asset_key", "")),
             )
             citations.append(citation)
 

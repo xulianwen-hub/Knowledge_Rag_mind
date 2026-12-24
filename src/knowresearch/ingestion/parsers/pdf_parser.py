@@ -12,7 +12,7 @@ import hashlib
 import os
 from datetime import datetime
 
-import fitz  # PyMuPDF
+import pymupdf as fitz
 
 from knowresearch.core.schemas import Document, SectionBlock
 from knowresearch.ingestion.parsers.base import ParserPort

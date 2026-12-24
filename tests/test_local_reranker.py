@@ -39,14 +39,3 @@ def test_rerank_respects_top_k():
 def test_rerank_empty_documents_does_not_require_model():
     provider = LocalBGEReranker()
     assert provider.rerank("query", []) == []
-
-
-def test_local_model_dir_detection(tmp_path):
-    valid_dir = tmp_path / "valid"
-    valid_dir.mkdir()
-    (valid_dir / "config.json").write_text("{}", encoding="utf-8")
-    assert LocalBGEReranker._is_local_model_dir(valid_dir) is True
-
-    empty_dir = tmp_path / "empty"
-    empty_dir.mkdir()
-    assert LocalBGEReranker._is_local_model_dir(empty_dir) is False

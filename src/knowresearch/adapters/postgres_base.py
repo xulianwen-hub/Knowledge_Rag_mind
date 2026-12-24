@@ -1,6 +1,6 @@
 """PostgreSQL 通用基础层。
 
-文档、轨迹、技能等“Record 平表”共用这一套表结构和 CRUD。
+文档与问答轨迹等 Record 表共用这一套表结构和 CRUD。
 使用 SQLAlchemy Core，不引入 ORM，保持简单。
 
 测试兼容性：
@@ -31,7 +31,7 @@ from knowresearch.core.schemas import Record
 
 JSONType = JSON().with_variant(JSONB, "postgresql")
 
-RECORD_TABLE_NAMES = {"documents", "traces", "skills", "long_term_memory"}
+RECORD_TABLE_NAMES = {"documents", "traces"}
 
 
 def create_postgres_engine(database_url: str, echo: bool = False):

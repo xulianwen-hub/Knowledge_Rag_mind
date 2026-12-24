@@ -62,6 +62,20 @@ class InMemoryVectorStore(VectorStorePort):
             results.append((self._records[record_id], float(scores[idx])))
         return results
 
+    def get_by_ids(self, record_ids: list[str]) -> list[Record]:
+        return [self._records[record_id] for record_id in record_ids if record_id in self._records]
+
+    def find_visual_anchors(self, labels: list[str]) -> list[Record]:
+        if not labels:
+            return []
+        wanted = set(labels)
+        return [
+            record
+            for record in self._records.values()
+            if record.metadata.get("is_visual_anchor")
+            and wanted.intersection(record.metadata.get("labels") or [])
+        ]
+
     def delete(self, record_ids: list[str]) -> None:
         for record_id in record_ids:
             self._records.pop(record_id, None)

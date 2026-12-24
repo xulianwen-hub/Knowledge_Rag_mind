@@ -1,0 +1,36 @@
+{
+  "total": 90,
+  "answerable": 68,
+  "unanswerable": 22,
+  "dropped_plans": [
+    "cmp-02"
+  ],
+  "by_category": {
+    "factual": 32,
+    "survey": 10,
+    "method": 16,
+    "comparison": 10,
+    "unanswerable": 22
+  },
+  "by_difficulty": {
+    "easy": 33,
+    "medium": 25,
+    "hard": 32
+  },
+  "tags": {
+    "single_doc": 58,
+    "evidence_chunk": 58,
+    "survey": 10,
+    "cross_language": 5,
+    "abbreviation": 17,
+    "extra": 8,
+    "multi_doc": 10,
+    "comparison": 10,
+    "unanswerable": 22,
+    "in_domain_near_miss": 17,
+    "out_of_domain": 5
+  },
+  "answerable_with_evidence": 68,
+  "evidence_items": 78,
+  "near_miss_accepted": 17
+}

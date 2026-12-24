@@ -1,11 +1,24 @@
-"""模型提供商端口：LLM / VLM / Embedding / Reranker / OCR 的抽象接口。
-
-业务代码只依赖这些抽象类，不依赖具体实现（DeepSeek / 本地 bge / PaddleOCR 等）。
-换实现 = 写一个新的子类，业务代码零改动。
-"""
+"""RAG 模型提供商端口：LLM / Embedding / Reranker。"""
 
 from abc import ABC, abstractmethod
 from typing import Any, Iterator
+
+
+class VLMProvider(ABC):
+    """视觉语言模型端口：文本 + 图像多模态生成。"""
+
+    @abstractmethod
+    def generate_with_messages(
+        self,
+        messages: list[dict[str, Any]],
+        temperature: float = 0.3,
+        max_tokens: int = 2048,
+    ) -> str:
+        """多模态消息生成。
+
+        messages 采用 OpenAI 兼容格式，content 可以是字符串或内容块列表，
+        内容块包含 text 与 image_url。
+        """
 
 
 class EmbeddingProvider(ABC):
@@ -87,27 +100,3 @@ class LLMProvider(ABC):
         full = self.generate_with_messages(messages, temperature, max_tokens)
         for ch in full:
             yield ch
-
-
-class VLMProvider(ABC):
-    """视觉语言模型端口：图表 / 笔记 / 图片的结构化理解。"""
-
-    @abstractmethod
-    def describe_image(self, image_path: str, prompt: str = "") -> str:
-        """对图片进行自由描述。"""
-
-    @abstractmethod
-    def extract_structure(self, image_path: str) -> dict[str, Any]:
-        """从图片中提取结构化信息（表格、图表数据等）。"""
-
-
-class OCRProvider(ABC):
-    """OCR 端口：扫描件 / 手写文字识别。"""
-
-    @abstractmethod
-    def recognize(self, image_path: str) -> list[dict[str, Any]]:
-        """识别图片中的文字。
-
-        Returns:
-            list of {"text": str, "bbox": [x1, y1, x2, y2], "confidence": float}
-        """

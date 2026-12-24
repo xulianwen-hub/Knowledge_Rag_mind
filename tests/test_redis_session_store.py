@@ -2,7 +2,7 @@
 
 import fakeredis
 
-from knowresearch.adapters.memory.redis_session_store import RedisSessionStore
+from knowresearch.adapters.sessions import RedisSessionStore
 
 
 def _make_store():

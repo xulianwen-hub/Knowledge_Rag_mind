@@ -14,6 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from knowresearch.adapters.providers.model_paths import resolve_local_model
 from knowresearch.config import settings
 from knowresearch.core.ports import RerankerProvider
 
@@ -59,13 +60,12 @@ class LocalBGEReranker(RerankerProvider):
     def _load_model(self) -> None:
         from sentence_transformers import CrossEncoder
 
-        if self._is_local_model_dir(self._model_dir):
-            model_source: str | Path = self._model_dir
+        local = resolve_local_model(self._model_name, self._model_dir)
+        if local is not None:
             self._model = CrossEncoder(
-                str(model_source),
+                str(local),
                 device=self._device,
                 max_length=self._max_length,
-                tokenizer_args={"use_fast": False},
             )
             return
 
@@ -74,16 +74,4 @@ class LocalBGEReranker(RerankerProvider):
             device=self._device,
             max_length=self._max_length,
             cache_dir=str(self._model_dir),
-            tokenizer_args={"use_fast": False},
-        )
-
-    @staticmethod
-    def _is_local_model_dir(model_dir: Path) -> bool:
-        """判断 model_dir 是否是已经下载好的 CrossEncoder 模型目录。"""
-        if not model_dir.exists() or not model_dir.is_dir():
-            return False
-        if (model_dir / "config.json").exists():
-            return True
-        return any(model_dir.glob("*.safetensors")) or any(
-            model_dir.glob("pytorch_model*.bin")
         )

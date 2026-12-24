@@ -7,6 +7,15 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class EvalEvidence(BaseModel):
+    """一条可接受答案的证据定位（文档 + 页码 + chunk + 原文片段）。"""
+
+    document_title: str
+    page: int = 0
+    chunk_id: str = ""
+    quote: str = ""
+
+
 class EvalCase(BaseModel):
     """一条评估样本。"""
 
@@ -18,33 +27,13 @@ class EvalCase(BaseModel):
         "survey",
         "comparison",
         "unanswerable",
-        "memory",
-        "skill",
     ]
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     should_answer: bool = True
     expected_document_titles: list[str] = Field(default_factory=list)
+    expected_evidence: list[EvalEvidence] = Field(default_factory=list)
     expected_keywords: list[str] = Field(default_factory=list)
-    history: list[dict[str, str]] = Field(default_factory=list)
-    notes: str = ""
-
-
-class AgentEvalCase(BaseModel):
-    """Agent 能力评估样本：路由决策与多跳推理。
-
-    task=routing 时校验 expected_intent；
-    task=multihop 时校验 expected_document_titles / sub_questions / answer_points。
-    """
-
-    id: str
-    task: Literal["routing", "multihop"]
-    question: str
-    expected_intent: str = ""
-    should_retrieve: bool = True
-    expected_document_titles: list[str] = Field(default_factory=list)
-    sub_questions: list[str] = Field(default_factory=list)
-    answer_points: list[str] = Field(default_factory=list)
-    should_answer: bool = True
-    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    reference_answer: str = ""
+    tags: list[str] = Field(default_factory=list)
     history: list[dict[str, str]] = Field(default_factory=list)
     notes: str = ""

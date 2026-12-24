@@ -1,4 +1,4 @@
-"""KnowResearch Streamlit 前端。"""
+"""KnowResearch 纯 RAG 展示页面。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,35 @@ import streamlit as st
 from frontend.api_client import ApiError, KnowResearchApiClient
 
 
-st.set_page_config(page_title="知研 KnowResearch", page_icon="📚", layout="wide")
+st.set_page_config(
+    page_title="KnowResearch · RAG 科研知识库",
+    page_icon="📚",
+    layout="wide",
+)
+
+PAGES = ["项目概览", "知识库", "RAG 问答", "运行指标"]
+_PAGE_BY_QUERY = {
+    "overview": "项目概览",
+    "knowledge": "知识库",
+    "chat": "RAG 问答",
+    "metrics": "运行指标",
+}
+
+st.markdown(
+    """
+    <style>
+    .rag-hero {padding: 1.5rem 1.8rem; border-radius: 18px;
+      background: linear-gradient(120deg,#102a43,#1f6f8b);
+      color: white; margin-bottom: 1.2rem;}
+    .rag-hero h1 {margin: 0 0 .4rem 0; font-size: 2rem;}
+    .rag-hero p {margin: 0; opacity: .88;}
+    .pipeline-card {padding: 1rem; border: 1px solid #d9e2ec;
+      border-radius: 14px; background: white; min-height: 118px;}
+    .pipeline-card small {color: #627d98;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 def _client() -> KnowResearchApiClient:
@@ -18,12 +46,11 @@ def _client() -> KnowResearchApiClient:
         "api_base_url",
         os.getenv("KNOWRESEARCH_API_URL", "http://localhost:8000"),
     )
-    return KnowResearchApiClient(base_url=base_url)
+    return KnowResearchApiClient(base_url=base_url, timeout_seconds=180)
 
 
 def _init_state() -> None:
     st.session_state.setdefault("session_id", uuid.uuid4().hex)
-    st.session_state.setdefault("user_id", "default")
     st.session_state.setdefault("messages", [])
     st.session_state.setdefault(
         "api_base_url",
@@ -32,283 +59,263 @@ def _init_state() -> None:
 
 
 def _render_sidebar() -> str:
-    st.sidebar.title("知研 KnowResearch")
+    st.sidebar.title("KnowResearch")
+    st.sidebar.caption("科研文档 RAG 知识库")
     st.session_state["api_base_url"] = st.sidebar.text_input(
-        "API 地址",
-        value=st.session_state["api_base_url"],
-    )
-    st.session_state["user_id"] = st.sidebar.text_input(
-        "用户 ID",
-        value=st.session_state["user_id"],
+        "API 地址", value=st.session_state["api_base_url"]
     )
     try:
-        health = _client().health()
-        st.sidebar.success(f"API 正常：{health.get('status', 'unknown')}")
-    except ApiError as e:
-        st.sidebar.error(f"API 不可用：{e}")
-    pages = ["问答", "知识库", "记忆管理", "技能管理"]
-    return st.sidebar.radio("功能", pages, index=pages.index(_query_page()))
+        readiness = _client().readiness()
+        if readiness.get("status") == "ok":
+            st.sidebar.success("RAG 服务已就绪")
+        else:
+            st.sidebar.warning("部分依赖未就绪")
+    except ApiError as exc:
+        st.sidebar.error(f"API 不可用：{exc}")
+    selected = _PAGE_BY_QUERY.get(st.query_params.get("page", "overview"), "项目概览")
+    return st.sidebar.radio("功能", PAGES, index=PAGES.index(selected))
 
 
-def _query_page() -> str:
-    page = st.query_params.get("page", "chat")
-    mapping = {
-        "chat": "问答",
-        "knowledge": "知识库",
-        "memory": "记忆管理",
-        "skills": "技能管理",
-    }
-    return mapping.get(page, "问答")
-
-
-def _maybe_seed_demo_question() -> None:
-    if st.query_params.get("demo") != "1":
-        return
-    if st.session_state["messages"]:
-        return
-    question = "襟翼舵优化为什么要在升力和阻力之间权衡？"
-    st.session_state["messages"].append({"role": "user", "content": question})
+def _render_overview() -> None:
+    st.markdown(
+        """
+        <div class="rag-hero">
+          <h1>KnowResearch · 科研文档 RAG</h1>
+          <p>文档解析 → 混合召回 → RRF → Reranker → 引用生成</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    steps = [
+        ("01 · 文档摄取", "PDF / Word 解析、标题级切块、哈希去重"),
+        ("02 · 混合召回", "pgvector 语义检索 + BM25 全文检索"),
+        ("03 · 证据重排", "RRF 融合、BGE Reranker、上下文预算"),
+        ("04 · 可信回答", "SSE 流式输出、文档与页码级引用"),
+    ]
+    columns = st.columns(4)
+    for column, (title, description) in zip(columns, steps):
+        with column:
+            st.markdown(
+                f'<div class="pipeline-card"><b>{title}</b><br><br>'
+                f"<small>{description}</small></div>",
+                unsafe_allow_html=True,
+            )
+    st.write("")
     try:
-        result = _client().chat(
-            question,
-            session_id=st.session_state["session_id"],
-            user_id=st.session_state["user_id"],
-        )
-        st.session_state["messages"].append(
-            {
-                "role": "assistant",
-                "content": result.get("text", ""),
-                "citations": result.get("citations", []),
-            }
-        )
-    except ApiError as e:
-        st.session_state["messages"].append(
-            {"role": "assistant", "content": f"Demo 请求失败：{e}"}
-        )
-
-
-def _render_chat() -> None:
-    st.header("问答")
-    for message in st.session_state["messages"]:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-            for citation in message.get("citations", []):
-                st.caption(
-                    f"[{citation.get('index', '')}] "
-                    f"{citation.get('document_title', '')} "
-                    f"第{citation.get('page', 0)}页"
-                )
-
-    question = st.chat_input("输入问题")
-    if question:
-        st.session_state["messages"].append({"role": "user", "content": question})
-        with st.chat_message("user"):
-            st.markdown(question)
-        with st.chat_message("assistant"):
-            placeholder = st.empty()
-            full_text = ""
-            citations = []
-            try:
-                for event in _client().chat_stream(
-                    question,
-                    session_id=st.session_state["session_id"],
-                    user_id=st.session_state["user_id"],
-                ):
-                    etype = event.get("type")
-                    if etype == "delta":
-                        full_text += event.get("text", "")
-                        placeholder.markdown(full_text)
-                    elif etype == "done":
-                        full_text = event.get("text", full_text)
-                        citations = event.get("citations", [])
-                        placeholder.markdown(full_text)
-                        for citation in citations:
-                            st.caption(
-                                f"[{citation.get('index', '')}] "
-                                f"{citation.get('document_title', '')} "
-                                f"第{citation.get('page', 0)}页"
-                            )
-                    elif etype == "error":
-                        st.error(event.get("detail", "未知错误"))
-            except ApiError as e:
-                st.error(f"问答失败：{e}")
-        st.session_state["messages"].append(
-            {"role": "assistant", "content": full_text, "citations": citations}
-        )
+        client = _client()
+        documents = client.list_documents().get("documents", [])
+        metrics = client.metrics()
+        counters = metrics.get("counters", {})
+        col1, col2, col3 = st.columns(3)
+        col1.metric("已入库文档", len(documents))
+        col2.metric("累计问答", int(counters.get("qa_requests_total", 0)))
+        col3.metric("成功回答", int(counters.get("qa_status_success_total", 0)))
+    except ApiError as exc:
+        st.info(f"启动后显示实时统计：{exc}")
 
 
 def _render_knowledge() -> None:
     st.header("知识库")
     uploaded = st.file_uploader("上传 PDF / Word", type=["pdf", "docx"])
-    if uploaded is not None and st.button("开始摄取"):
-        try:
-            result = _client().upload_document(
-                uploaded.name,
-                uploaded.getvalue(),
-            )
-            if result.get("error"):
-                st.error(result["error"])
-            else:
-                st.success(
-                    f"摄取完成：{result.get('chunk_count', 0)} 个 chunk"
+    if uploaded is not None and st.button("解析并入库", type="primary"):
+        with st.spinner("正在解析、切块、向量化并建立全文索引……"):
+            try:
+                result = _client().upload_document(
+                    uploaded.name, uploaded.getvalue()
                 )
-        except ApiError as e:
-            st.error(f"上传失败：{e}")
+                if result.get("error"):
+                    st.error(result["error"])
+                elif result.get("skipped"):
+                    st.info("文档已存在，哈希去重后跳过。")
+                else:
+                    st.success(
+                        f"入库完成：{result.get('section_count', 0)} 个章节，"
+                        f"{result.get('chunk_count', 0)} 个 chunk"
+                    )
+            except ApiError as exc:
+                st.error(f"上传失败：{exc}")
 
-
-def _render_memory() -> None:
-    st.header("记忆管理")
+    st.subheader("已入库文档")
     try:
-        data = _client().list_memory_candidates(
-            st.session_state["user_id"],
-            status="pending",
-        )
-    except ApiError as e:
-        st.error(f"加载失败：{e}")
-        return
-
-    candidates = data.get("candidates", [])
-    if not candidates:
-        st.info("暂无待审核画像")
-        return
-
-    for candidate in candidates:
-        with st.expander(
-            f"{candidate.get('metadata', {}).get('dimension', 'profile')} "
-            f"| 置信度 {candidate.get('confidence', 0):.2f}"
-        ):
-            st.write(candidate.get("content", ""))
-            st.caption(f"依据：{candidate.get('evidence', '')}")
-            col1, col2 = st.columns(2)
-            if col1.button("通过", key=f"approve-memory-{candidate['id']}"):
-                _review_memory(candidate["id"], "approve")
-            if col2.button("拒绝", key=f"reject-memory-{candidate['id']}"):
-                _review_memory(candidate["id"], "reject")
-
-
-def _review_memory(candidate_id: str, action: str) -> None:
-    try:
-        _client().review_memory_candidate(
-            candidate_id,
-            st.session_state["user_id"],
-            action,
-        )
-        st.success("操作完成")
-        st.rerun()
-    except ApiError as e:
-        st.error(f"操作失败：{e}")
-
-
-def _render_skills() -> None:
-    st.header("技能管理")
-    tab1, tab2 = st.tabs(["待审核候选", "已启用技能"])
-    with tab1:
-        _render_skill_candidates()
-    with tab2:
-        _render_active_skills()
-
-
-def _render_skill_candidates() -> None:
-    try:
-        data = _client().list_skill_candidates(
-            st.session_state["user_id"],
-            status="pending",
-        )
-    except ApiError as e:
-        st.error(f"加载失败：{e}")
-        return
-
-    for candidate in data.get("candidates", []):
-        with st.expander(
-            f"{candidate.get('name', '技能')} "
-            f"| 置信度 {candidate.get('confidence', 0):.2f}"
-        ):
-            st.write(candidate.get("description", ""))
-            st.caption(f"触发：{candidate.get('trigger', '')}")
-            if candidate.get("metadata", {}).get("replay"):
-                st.json(candidate["metadata"]["replay"])
-            col1, col2 = st.columns(2)
-            if col1.button("通过", key=f"approve-skill-{candidate['id']}"):
-                _review_skill(candidate["id"], "approve")
-            if col2.button("拒绝", key=f"reject-skill-{candidate['id']}"):
-                _review_skill(candidate["id"], "reject")
-
-
-def _review_skill(candidate_id: str, action: str) -> None:
-    try:
-        _client().review_skill_candidate(
-            candidate_id,
-            st.session_state["user_id"],
-            action,
-        )
-        st.success("操作完成")
-        st.rerun()
-    except ApiError as e:
-        st.error(f"操作失败：{e}")
-
-
-def _render_active_skills() -> None:
-    try:
-        data = _client().list_skills(st.session_state["user_id"])
-    except ApiError as e:
-        st.error(f"加载失败：{e}")
-        return
-
-    for skill in data.get("skills", []):
-        metadata = skill.get("metadata", {})
-        with st.expander(metadata.get("name", "技能")):
-            st.write(skill.get("content", ""))
-            st.caption(
-                f"使用 {metadata.get('usage_count', 0)} 次 | "
-                f"成功 {metadata.get('success_count', 0)} 次 | "
-                f"版本 {metadata.get('version', 1)}"
+        documents = _client().list_documents().get("documents", [])
+        if documents:
+            st.dataframe(
+                [
+                    {
+                        "文件名": item.get("file_name", ""),
+                        "类型": item.get("file_type", ""),
+                        "页数": item.get("total_pages", 0),
+                        "视觉块": item.get("visual_block_count", 0),
+                        "文档 ID": item.get("id", ""),
+                    }
+                    for item in documents
+                ],
+                use_container_width=True,
+                hide_index=True,
             )
-            col1, col2, col3 = st.columns(3)
-            if col1.button("禁用", key=f"disable-skill-{skill['id']}"):
-                _set_skill_status(skill["id"], "disable")
-            if col2.button("👍", key=f"up-skill-{skill['id']}"):
-                _send_skill_feedback(skill["id"], True)
-            if col3.button("👎", key=f"down-skill-{skill['id']}"):
-                _send_skill_feedback(skill["id"], False)
+        else:
+            st.info("知识库为空，请先上传一份 PDF 或 Word 文档。")
+    except ApiError as exc:
+        st.error(f"加载文档失败：{exc}")
 
 
-def _set_skill_status(skill_id: str, action: str) -> None:
+def _render_citations(citations: list[dict]) -> None:
+    seen_visual_assets: set[str] = set()
+    for citation in citations:
+        page = citation.get("page", 0)
+        location = citation.get("document_title", "")
+        if page:
+            location += f" · 第 {page} 页"
+        block_type = citation.get("block_type", "")
+        label = citation.get("label", "")
+        if block_type in {"figure", "table", "formula"}:
+            kind_label = label or {
+                "figure": "图",
+                "table": "表",
+                "formula": "公式",
+            }.get(block_type, "视觉证据")
+            st.caption(
+                f"[{citation.get('index', '')}] {location} · {kind_label}"
+            )
+            if citation.get("chunk_id"):
+                dedupe_key = citation.get("asset_key") or citation["chunk_id"]
+                if dedupe_key not in seen_visual_assets:
+                    seen_visual_assets.add(dedupe_key)
+                    image_url = (
+                        f"{_client().base_url}/visual-assets/"
+                        f"{citation['chunk_id']}"
+                    )
+                    st.image(
+                        image_url,
+                        caption=f"{kind_label} · 第 {page} 页",
+                        width=520,
+                    )
+        else:
+            st.caption(
+                f"[{citation.get('index', '')}] {location} · "
+                f"{citation.get('section_title', '正文')}"
+            )
+
+
+def _render_trace(trace_id: str) -> None:
+    if not trace_id:
+        return
     try:
-        _client().set_skill_status(
-            skill_id,
-            st.session_state["user_id"],
-            action,
+        trace = _client().get_trace(trace_id)
+    except ApiError:
+        return
+    metadata = trace.get("metadata", {})
+    with st.expander("本次检索证据与阶段耗时"):
+        timings = metadata.get("stage_timings", {})
+        columns = st.columns(max(1, len(timings)))
+        for column, (name, value) in zip(columns, timings.items()):
+            label = name.replace("_ms", "").replace("_", " ").title()
+            column.metric(label, f"{value:.1f} ms")
+        st.caption(
+            f"召回 {metadata.get('candidate_count', 0)} 个候选，"
+            f"重排后保留 {metadata.get('top_chunk_count', 0)} 个证据片段"
         )
-        st.success("操作完成")
+        for index, chunk in enumerate(metadata.get("top_chunks", []), start=1):
+            st.markdown(
+                f"**证据 {index} · 第 {chunk.get('page', 0)} 页**"
+            )
+            st.write(chunk.get("content", "")[:700])
+
+
+def _render_chat() -> None:
+    st.header("RAG 问答")
+    st.caption("回答只基于已入库文档，并展示引用与检索证据。")
+    if st.button("新建会话"):
+        st.session_state["messages"] = []
+        st.session_state["session_id"] = uuid.uuid4().hex
         st.rerun()
-    except ApiError as e:
-        st.error(f"操作失败：{e}")
+
+    for message in st.session_state["messages"]:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+            _render_citations(message.get("citations", []))
+            _render_trace(message.get("trace_id", ""))
+
+    question = st.chat_input("输入问题，例如：固定总容积下如何进行艇型优化？")
+    if not question:
+        return
+    st.session_state["messages"].append({"role": "user", "content": question})
+    with st.chat_message("user"):
+        st.markdown(question)
+    with st.chat_message("assistant"):
+        placeholder = st.empty()
+        full_text = ""
+        citations: list[dict] = []
+        trace_id = ""
+        try:
+            for event in _client().chat_stream(
+                question, session_id=st.session_state["session_id"]
+            ):
+                event_type = event.get("type")
+                if event_type == "meta":
+                    trace_id = event.get("trace_id", "")
+                elif event_type == "status":
+                    placeholder.info(event.get("text", ""))
+                elif event_type == "delta":
+                    full_text += event.get("text", "")
+                    placeholder.markdown(full_text)
+                elif event_type == "done":
+                    full_text = event.get("text", full_text)
+                    citations = event.get("citations", [])
+                    placeholder.markdown(full_text)
+                    _render_citations(citations)
+                    _render_trace(trace_id)
+                elif event_type == "error":
+                    st.error(event.get("detail", "问答失败"))
+        except ApiError as exc:
+            st.error(f"问答失败：{exc}")
+    st.session_state["messages"].append(
+        {
+            "role": "assistant",
+            "content": full_text,
+            "citations": citations,
+            "trace_id": trace_id,
+        }
+    )
 
 
-def _send_skill_feedback(skill_id: str, positive: bool) -> None:
+def _render_metrics() -> None:
+    st.header("运行指标")
     try:
-        _client().send_skill_feedback(
-            skill_id,
-            st.session_state["user_id"],
-            positive,
-        )
-        st.success("反馈已记录")
-    except ApiError as e:
-        st.error(f"反馈失败：{e}")
+        snapshot = _client().metrics()
+    except ApiError as exc:
+        st.error(f"加载指标失败：{exc}")
+        return
+    counters = snapshot.get("counters", {})
+    histograms = snapshot.get("histograms", {})
+    columns = st.columns(3)
+    columns[0].metric("请求数", int(counters.get("qa_requests_total", 0)))
+    latency = histograms.get("qa_latency_ms", {})
+    columns[1].metric("平均延迟", f"{latency.get('avg', 0)} ms")
+    columns[2].metric("最大延迟", f"{latency.get('max', 0)} ms")
+    st.subheader("阶段耗时")
+    stage_rows = [
+        {"阶段": name, **values}
+        for name, values in histograms.items()
+        if name.startswith("qa_") and name != "qa_latency_ms"
+    ]
+    if stage_rows:
+        st.dataframe(stage_rows, use_container_width=True, hide_index=True)
+    st.subheader("原始指标")
+    st.json(snapshot)
 
 
 def main() -> None:
     _init_state()
-    _maybe_seed_demo_question()
     page = _render_sidebar()
-    if page == "问答":
-        _render_chat()
+    if page == "项目概览":
+        _render_overview()
     elif page == "知识库":
         _render_knowledge()
-    elif page == "记忆管理":
-        _render_memory()
+    elif page == "RAG 问答":
+        _render_chat()
     else:
-        _render_skills()
+        _render_metrics()
 
 
 main()

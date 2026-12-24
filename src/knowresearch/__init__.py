@@ -1,3 +1,3 @@
-"""知研 KnowResearch：面向科研的个人知识库与检索 Agent。"""
+"""知研 KnowResearch：科研文档纯 RAG 知识库。"""
 
-__version__ = "0.0.1"
+__version__ = "0.2.0"

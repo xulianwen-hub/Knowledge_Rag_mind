@@ -1,7 +1,6 @@
 """SQLite 通用基础：连接管理 + Record 序列化/反序列化。
 
-SessionStore / WorkingMemory / LongTermMemory / SkillStore / TraceStore
-五个端口都基于 SQLite + Record，共享这一层。
+文档与 Trace 存储共享这一层。
 
 设计要点：
 - Record 序列化为 JSON 字符串存 BLOB 列，保持 schema 简洁
@@ -64,7 +63,7 @@ def transaction(db_path: str) -> Iterator[sqlite3.Connection]:
 def ensure_table(db_path: str, table_name: str) -> None:
     """确保 Record 表存在。
 
-    建表逻辑已统一收归迁移机制管理（versions/001_initial.py），
+    建表逻辑统一由迁移机制管理（versions/001_rag.py），
     此处仅触发 ensure_latest，保证所有表（含传入的 table_name）已创建。
     table_name 参数保留以维持现有调用签名。
     """

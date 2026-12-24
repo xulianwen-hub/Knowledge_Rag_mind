@@ -1,11 +1,8 @@
-"""摄取流水线：扫描目录 → 解析 → 切块 → 入库。
+"""纯文本 RAG 摄取流水线：解析 → 切块 → 向量与全文索引。"""
 
-依赖注入：构造函数接收各端口实例，不硬编码实现。
-流程：
-1. 扫描目录下的 .pdf / .docx 文件
-2. 逐文件：hash 去重 → 选 parser → 解析 → 切块 → 存储
-"""
+from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass, field
 
@@ -16,11 +13,12 @@ from knowresearch.core.ports import (
     ObjectStoragePort,
     VectorStorePort,
 )
-from knowresearch.core.schemas import Chunk
 from knowresearch.ingestion.chunker import Chunker
-from knowresearch.ingestion.media_blocks import PDFMediaExtractor
 from knowresearch.ingestion.parsers import PDFParser, WordParser
-from knowresearch.ingestion.verbalizer import FigureVerbalizer, TableTranscriber
+from knowresearch.ingestion.visuals import extract_visual_chunks, link_visual_chunks
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -31,15 +29,15 @@ class IngestResult:
     document_id: str
     section_count: int
     chunk_count: int
-    table_count: int = 0
-    figure_count: int = 0
+    visual_block_count: int = 0
+    visual_page_count: int = 0
     skipped: bool = False
     error: str = ""
 
 
 @dataclass
 class IngestSummary:
-    """批量摄取汇总。"""
+    """批量摄取结果。"""
 
     total: int = 0
     success: int = 0
@@ -49,7 +47,7 @@ class IngestSummary:
 
 
 class IngestPipeline:
-    """文档摄取流水线。"""
+    """将 PDF / Word 文本解析并写入文档、向量和全文索引。"""
 
     SUPPORTED_EXTENSIONS = {".pdf", ".docx"}
 
@@ -61,10 +59,6 @@ class IngestPipeline:
         object_storage: ObjectStoragePort,
         embedding_provider: EmbeddingProvider,
         chunker: Chunker | None = None,
-        media_extractor: PDFMediaExtractor | None = None,
-        figure_verbalizer: FigureVerbalizer | None = None,
-        table_transcriber: TableTranscriber | None = None,
-        max_figures_per_doc: int = 20,
     ) -> None:
         self.document_store = document_store
         self.vector_store = vector_store
@@ -72,51 +66,57 @@ class IngestPipeline:
         self.object_storage = object_storage
         self.embedding_provider = embedding_provider
         self.chunker = chunker or Chunker()
-        self.media_extractor = media_extractor
-        self.figure_verbalizer = figure_verbalizer
-        self.table_transcriber = table_transcriber
-        self.max_figures_per_doc = max(0, max_figures_per_doc)
         self._parsers = {
             ".pdf": PDFParser(),
             ".docx": WordParser(),
         }
 
-    def ingest_directory(self, dir_path: str) -> IngestSummary:
-        """批量摄取目录下所有支持的文件。"""
+    def ingest_directory(self, dir_path: str, limit: int | None = None) -> IngestSummary:
+        """批量摄取目录下的支持文件。"""
         summary = IngestSummary()
+        paths: list[str] = []
         for root, _, files in os.walk(dir_path):
-            for fname in sorted(files):
-                ext = os.path.splitext(fname)[1].lower()
-                if ext not in self.SUPPORTED_EXTENSIONS:
-                    continue
-                file_path = os.path.join(root, fname)
-                result = self.ingest_file(file_path)
-                summary.results.append(result)
-                summary.total += 1
-                if result.skipped:
-                    summary.skipped += 1
-                elif result.error:
-                    summary.failed += 1
-                else:
-                    summary.success += 1
+            for file_name in sorted(files):
+                if os.path.splitext(file_name)[1].lower() in self.SUPPORTED_EXTENSIONS:
+                    paths.append(os.path.join(root, file_name))
+        if limit is not None:
+            paths = paths[: max(0, limit)]
+
+        for file_path in paths:
+            result = self.ingest_file(file_path)
+            summary.results.append(result)
+            summary.total += 1
+            if result.skipped:
+                summary.skipped += 1
+            elif result.error:
+                summary.failed += 1
+            else:
+                summary.success += 1
         return summary
 
-    def ingest_file(self, file_path: str) -> IngestResult:
-        """摄取单个文件。"""
-        ext = os.path.splitext(file_path)[1].lower()
-        parser = self._parsers.get(ext)
+    def ingest_file(
+        self,
+        file_path: str,
+        source_name: str | None = None,
+    ) -> IngestResult:
+        """摄取单个文件。文档写入失败时返回结构化错误。"""
+        extension = os.path.splitext(file_path)[1].lower()
+        parser = self._parsers.get(extension)
         if parser is None:
-            return IngestResult(
-                file_path=file_path,
-                document_id="",
-                section_count=0,
-                chunk_count=0,
-                error=f"不支持的文件类型: {ext}",
-            )
+            return self._error_result(file_path, f"不支持的文件类型: {extension}")
 
+        document = None
+        chunks = []
+        visual_chunks = []
+        page_images: dict[str, bytes] = {}
+        visual_page_keys: list[str] = []
+        object_key = ""
         try:
             document, sections = parser.parse(file_path)
-
+            if source_name:
+                document.source = source_name
+                for section in sections:
+                    section.source = source_name
             existing = self.document_store.get_document_by_hash(document.file_hash)
             if existing is not None:
                 return IngestResult(
@@ -127,163 +127,92 @@ class IngestPipeline:
                     skipped=True,
                 )
 
+            text_chunks = list(self.chunker.chunk_sections(sections))
+            if extension == ".pdf":
+                try:
+                    extraction = extract_visual_chunks(
+                        file_path, document, sections
+                    )
+                    visual_chunks = extraction.chunks
+                    page_images = extraction.page_images
+                    link_visual_chunks(text_chunks, visual_chunks)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("视觉块抽取失败，降级为纯文本: %s", exc)
+                    visual_chunks = []
+                    page_images = {}
+            chunks = [*text_chunks, *visual_chunks]
+            if source_name:
+                for chunk in chunks:
+                    chunk.source = source_name
+            if visual_chunks:
+                document.metadata["visual_block_count"] = len(visual_chunks)
+                document.metadata["visual_page_count"] = len(page_images)
             self.document_store.save_document(document)
             self.document_store.save_sections(sections)
+            object_key = f"{document.file_hash}/{document.file_name}"
+            with open(file_path, "rb") as source:
+                self.object_storage.put(object_key, source.read())
+            for asset_key, data in page_images.items():
+                visual_page_keys.append(asset_key)
+                self.object_storage.put(asset_key, data)
 
-            with open(file_path, "rb") as f:
-                self.object_storage.put(document.file_name, f.read())
-
-            chunks = self.chunker.chunk_sections(sections)
-            media_chunks, table_count, figure_count = self._ingest_media(
-                document, sections, file_path
-            )
-            chunks = list(chunks) + media_chunks
             if chunks:
-                texts = [c.content for c in chunks]
-                embeddings = self.embedding_provider.embed_documents(texts)
+                embeddings = self.embedding_provider.embed_documents(
+                    [chunk.content for chunk in chunks]
+                )
                 self.vector_store.add(chunks, embeddings)
-                self.fulltext_store.add(chunks)
+            self.fulltext_store.add(chunks)
 
             return IngestResult(
                 file_path=file_path,
                 document_id=document.id,
                 section_count=len(sections),
                 chunk_count=len(chunks),
-                table_count=table_count,
-                figure_count=figure_count,
+                visual_block_count=len(visual_chunks),
+                visual_page_count=len(page_images),
             )
-        except Exception as e:
-            return IngestResult(
-                file_path=file_path,
-                document_id="",
-                section_count=0,
-                chunk_count=0,
-                error=str(e),
-            )
-
-    # ------------------------------------------------------------------
-    # 图表摄取（方案一：图像描述化 + 表格转 Markdown）
-    # ------------------------------------------------------------------
-
-    def _ingest_media(self, document, sections, file_path: str):
-        """提取图/表并转成 Chunk，返回 (chunks, table_count, figure_count)。"""
-        if self.media_extractor is None:
-            return [], 0, 0
-
-        try:
-            tables = self.media_extractor.extract_tables(file_path)
-        except Exception:
-            tables = []
-        try:
-            figures = self.media_extractor.extract_figures(file_path)
-        except Exception:
-            figures = []
-
-        chunks: list[Chunk] = []
-        table_added = 0
-        figure_added = 0
-
-        for table in tables:
-            markdown = table.markdown
-            if not markdown and self.table_transcriber is not None:
-                try:
-                    image_bytes = self.media_extractor.render_region(
-                        file_path, table.page, table.bbox
-                    )
-                    markdown = self.table_transcriber.transcribe(image_bytes)
-                except Exception:
-                    markdown = ""
-            if not markdown:
-                continue
-            metadata = self._media_metadata(
-                document, sections, table.page, "table", caption=table.caption, bbox=table.bbox
-            )
-            chunks.append(Chunk(content=markdown, source=file_path, metadata=metadata))
-            table_added += 1
-
-        for index, figure in enumerate(figures, start=1):
-            if index > self.max_figures_per_doc:
-                break
-            try:
-                image_bytes = self.media_extractor.render_figure(file_path, figure)
-            except Exception:
-                image_bytes = b""
-
-            image_key = ""
-            if image_bytes:
-                image_key = f"figures/{document.id}/{index}.png"
-                try:
-                    self.object_storage.put(image_key, image_bytes)
-                except Exception:
-                    image_key = ""
-
-            caption = figure.caption or ""
-            context = self._section_context(sections, figure.page)
-            description = ""
-            if self.figure_verbalizer is not None and image_bytes:
-                try:
-                    description = self.figure_verbalizer.describe(image_bytes, caption, context)
-                except Exception:
-                    description = ""
-
-            parts = [p for p in (caption, description, context) if p]
-            content = "\n".join(parts) or "（图片，无文字说明）"
-            metadata = self._media_metadata(
+        except Exception as exc:
+            self._rollback(
                 document,
-                sections,
-                figure.page,
-                "figure",
-                caption=caption,
-                bbox=figure.bbox,
-                image_key=image_key,
+                chunks,
+                object_key,
+                visual_page_keys,
             )
-            chunks.append(Chunk(content=content, source=file_path, metadata=metadata))
-            figure_added += 1
+            return self._error_result(file_path, str(exc))
 
-        return chunks, table_added, figure_added
-
-    @staticmethod
-    def _media_metadata(
+    def _rollback(
+        self,
         document,
-        sections,
-        page: int,
-        chunk_type: str,
-        caption: str = "",
-        bbox=None,
-        image_key: str = "",
-    ) -> dict:
-        section = IngestPipeline._section_for_page(sections, page)
-        metadata = {
-            "document_id": document.id,
-            "document_title": document.file_name,
-            "chunk_type": chunk_type,
-            "page": page,
-            "caption": caption,
-            "image_key": image_key,
-        }
-        if bbox is not None:
-            metadata["bbox"] = [float(v) for v in bbox]
-        if section is not None:
-            metadata["section_id"] = section.id
-            metadata["section_title"] = section.metadata.get("section_title", "")
-        return metadata
+        chunks: list,
+        object_key: str,
+        page_image_keys: list[str] | None = None,
+    ) -> None:
+        """尽最大努力撤销失败摄取产生的部分写入。"""
+        if document is None:
+            return
+        chunk_ids = [chunk.id for chunk in chunks]
+        operations = [
+            lambda: self.vector_store.delete(chunk_ids),
+            lambda: self.fulltext_store.delete(chunk_ids),
+            lambda: self.document_store.delete_document(document.id),
+            lambda: self.object_storage.delete(object_key),
+        ]
+        for key in page_image_keys or []:
+            operations.append(
+                lambda key=key: self.object_storage.delete(key)
+            )
+        for operation in operations:
+            try:
+                operation()
+            except Exception:
+                continue
 
     @staticmethod
-    def _section_for_page(sections, page: int):
-        for section in sections:
-            start = section.metadata.get("page_start", 0)
-            end = section.metadata.get("page_end", 0)
-            if start <= page <= end:
-                return section
-        return sections[0] if sections else None
-
-    @staticmethod
-    def _section_context(sections, page: int) -> str:
-        section = IngestPipeline._section_for_page(sections, page)
-        if section is None:
-            return ""
-        title = section.metadata.get("section_title", "")
-        content = (section.content or "").strip()[:300]
-        if title:
-            return f"{title}：{content}" if content else title
-        return content
+    def _error_result(file_path: str, error: str) -> IngestResult:
+        return IngestResult(
+            file_path=file_path,
+            document_id="",
+            section_count=0,
+            chunk_count=0,
+            error=error,
+        )

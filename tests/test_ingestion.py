@@ -12,7 +12,7 @@ from knowresearch.adapters import (
     MockEmbedding,
     SQLiteDocumentStore,
 )
-from knowresearch.core.schemas import Document, SectionBlock
+from knowresearch.core.schemas import Chunk, Document, SectionBlock
 from knowresearch.ingestion.chunker import Chunker
 from knowresearch.ingestion.parsers.heading_patterns import match_heading
 from knowresearch.ingestion.pipeline import IngestPipeline
@@ -207,7 +207,7 @@ def test_document_store_delete_cascade(doc_store):
 
 
 def _create_test_pdf(path: str) -> None:
-    import fitz
+    import pymupdf as fitz
 
     doc = fitz.open()
     page = doc.new_page()
@@ -260,6 +260,100 @@ def test_pdf_parser():
         assert "Introduction" in titles
         assert "Background" in titles
         assert "Method" in titles
+
+
+def _create_visual_test_pdf(path: str) -> None:
+    import pymupdf as fitz
+
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text(
+        (72, 72),
+        "Figure 1 Test figure caption",
+        fontname="helv",
+        fontsize=12,
+    )
+    doc.save(path)
+    doc.close()
+
+
+def test_visual_extraction_and_linking(tmp_path):
+    from knowresearch.ingestion.visuals import (
+        extract_visual_chunks,
+        link_visual_chunks,
+    )
+
+    pdf_path = tmp_path / "visual.pdf"
+    _create_visual_test_pdf(str(pdf_path))
+    document = Document(
+        source=str(pdf_path),
+        metadata={
+            "file_name": "visual.pdf",
+            "file_hash": "visualhash",
+            "file_type": "pdf",
+            "total_pages": 1,
+        },
+    )
+    section = SectionBlock(
+        content="",
+        metadata={
+            "document_id": document.id,
+            "section_title": "Results",
+            "page_start": 1,
+            "page_end": 1,
+            "order_index": 0,
+        },
+    )
+
+    extraction = extract_visual_chunks(str(pdf_path), document, [section])
+
+    assert len(extraction.chunks) == 1
+    visual = extraction.chunks[0]
+    assert visual.metadata["block_type"] == "figure"
+    assert visual.metadata["page"] == 1
+    assert visual.metadata["asset_key"] in extraction.page_images
+
+    text_chunk = Chunk(
+        content="As shown in Figure 1, the approach works.",
+        metadata={"document_id": document.id},
+    )
+    link_visual_chunks([text_chunk], extraction.chunks)
+    assert visual.id in text_chunk.metadata["linked_visual_ids"]
+
+
+def test_pipeline_indexes_visual_chunks(tmp_path):
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    pdf_path = source_dir / "visual.pdf"
+    _create_visual_test_pdf(str(pdf_path))
+
+    db_path = tmp_path / "test.db"
+    file_dir = tmp_path / "files"
+    doc_store = SQLiteDocumentStore(str(db_path))
+    vec_store = InMemoryVectorStore(dimension=384)
+    ft_store = BM25FullTextStore()
+    obj_store = LocalObjectStorage(str(file_dir))
+    pipeline = IngestPipeline(
+        document_store=doc_store,
+        vector_store=vec_store,
+        fulltext_store=ft_store,
+        object_storage=obj_store,
+        embedding_provider=MockEmbedding(),
+    )
+    try:
+        result = pipeline.ingest_file(str(pdf_path))
+        assert result.visual_block_count == 1
+        assert result.visual_page_count == 1
+        assert obj_store.list_keys("visual_pages")
+        chunk_types = [
+            record.metadata.get("block_type", "text")
+            for record in vec_store._records.values()
+        ]
+        assert "figure" in chunk_types
+    finally:
+        from knowresearch.adapters.sqlite_base import close_connection
+
+        close_connection(str(db_path))
 
 
 def test_word_parser():

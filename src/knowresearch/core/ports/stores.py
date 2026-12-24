@@ -24,6 +24,31 @@ class VectorStorePort(ABC):
     ) -> list[tuple[Record, float]]:
         """相似度检索。返回 (记录, 相似度分数) 列表，按分数降序。"""
 
+    def get_by_ids(self, record_ids: list[str]) -> list[Record]:
+        """按 ID 批量取记录。默认实现利用 list_all，适配器可覆盖以优化。"""
+        if not record_ids:
+            return []
+        list_all = getattr(self, "list_all", None)
+        if not callable(list_all):
+            return []
+        wanted = set(record_ids)
+        return [record for record in list_all() if record.id in wanted]
+
+    def find_visual_anchors(self, labels: list[str]) -> list[Record]:
+        """按 canonical 图/表/公式标签查找视觉锚点。"""
+        if not labels:
+            return []
+        wanted = set(labels)
+        list_all = getattr(self, "list_all", None)
+        if not callable(list_all):
+            return []
+        return [
+            record
+            for record in list_all()
+            if record.metadata.get("is_visual_anchor")
+            and wanted.intersection(record.metadata.get("labels") or [])
+        ]
+
     @abstractmethod
     def delete(self, record_ids: list[str]) -> None:
         """按 ID 删除向量。"""

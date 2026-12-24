@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from knowresearch.core.schemas import EvalCase
+from knowresearch.core.schemas import EvalCase, EvalEvidence
 from knowresearch.evaluation import (
     dataset_stats,
     load_eval_cases,
@@ -15,6 +15,7 @@ from knowresearch.evaluation import (
 
 ROOT = Path(__file__).resolve().parents[1]
 EVAL_PATH = ROOT / "data" / "eval" / "qa_set.jsonl"
+EVAL_V2_PATH = ROOT / "data" / "eval" / "qa_set_v2.jsonl"
 
 
 def test_load_eval_set():
@@ -44,6 +45,42 @@ def test_eval_expected_documents_exist():
             assert title in processed, f"{case.id} 引用了不存在的文档: {title}"
 
 
+def test_load_eval_v2_set():
+    cases = load_eval_cases(EVAL_V2_PATH)
+    assert len(cases) == 90
+    assert len({case.id for case in cases}) == 90
+    validate_eval_cases(cases)
+
+    stats = dataset_stats(cases)
+    assert stats["answerable"] == 68
+    assert stats["unanswerable"] == 22
+    assert stats["with_evidence"] == 68
+    assert stats["by_category"]["comparison"] == 10
+    assert stats["by_category"]["unanswerable"] == 22
+
+    for case in cases:
+        if case.should_answer:
+            assert case.expected_evidence
+            for evidence in case.expected_evidence:
+                assert evidence.page > 0
+                assert evidence.chunk_id
+                assert evidence.quote
+        else:
+            assert not case.expected_evidence
+            assert {"in_domain_near_miss", "out_of_domain"} & set(case.tags)
+
+
+def test_eval_v2_expected_documents_exist():
+    processed = {
+        path.name
+        for path in (ROOT / "data" / "processed").iterdir()
+        if path.suffix.lower() in {".pdf", ".docx"}
+    }
+    for case in load_eval_cases(EVAL_V2_PATH):
+        for title in case.expected_document_titles:
+            assert title in processed, f"{case.id} 引用了不存在的文档: {title}"
+
+
 def test_invalid_case_raises():
     cases = [
         EvalCase(
@@ -52,6 +89,23 @@ def test_invalid_case_raises():
             category="factual",
             should_answer=True,
             expected_document_titles=[],
+        )
+    ]
+    with pytest.raises(ValueError):
+        validate_eval_cases(cases)
+
+
+def test_evidence_validation():
+    cases = [
+        EvalCase(
+            id="bad-evidence",
+            question="问题",
+            category="factual",
+            should_answer=True,
+            expected_document_titles=["A.pdf"],
+            expected_evidence=[
+                EvalEvidence(document_title="B.pdf", page=1, quote="x")
+            ],
         )
     ]
     with pytest.raises(ValueError):

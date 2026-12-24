@@ -53,14 +53,3 @@ def test_embed_query_returns_one_vector():
 def test_embed_documents_empty_does_not_require_model():
     provider = LocalBGEZhEmbedding()
     assert provider.embed_documents([]) == []
-
-
-def test_local_model_dir_detection(tmp_path):
-    valid_dir = tmp_path / "valid"
-    valid_dir.mkdir()
-    (valid_dir / "config.json").write_text("{}", encoding="utf-8")
-    assert LocalBGEZhEmbedding._is_local_model_dir(valid_dir) is True
-
-    empty_dir = tmp_path / "empty"
-    empty_dir.mkdir()
-    assert LocalBGEZhEmbedding._is_local_model_dir(empty_dir) is False

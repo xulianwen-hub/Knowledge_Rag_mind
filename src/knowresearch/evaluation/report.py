@@ -22,6 +22,8 @@ class CaseMetrics(BaseModel):
     ndcg: float = 0.0
     citation_accuracy: float = 0.0
     citation_coverage: float = 0.0
+    chunk_recall: float | None = None
+    page_recall: float | None = None
     no_answer_correct: bool = False
     latency_ms: float = 0.0
     faithfulness: float | None = None
@@ -41,6 +43,8 @@ class EvaluationReport(BaseModel):
     ndcg_at_10: float = 0.0
     citation_accuracy: float = 0.0
     citation_coverage: float = 0.0
+    chunk_recall: float | None = None
+    page_recall: float | None = None
     no_answer_accuracy: float = 0.0
     failure_rate: float = 0.0
     avg_latency_ms: float = 0.0

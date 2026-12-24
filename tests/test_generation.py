@@ -1,11 +1,15 @@
 """M3 Step 3+4 测试：Citation 引用溯源 + AnswerGenerator 答案生成。"""
 
-from knowresearch.core.ports import DocumentStorePort, LLMProvider
+from knowresearch.core.ports import DocumentStorePort, LLMProvider, VLMProvider
 from knowresearch.core.generation.answer_generator import (
     NO_ANSWER_TEXT,
     AnswerGenerator,
 )
-from knowresearch.core.generation.prompt import build_messages, build_user_prompt
+from knowresearch.core.generation.prompt import (
+    build_messages,
+    build_user_prompt,
+    build_visual_messages,
+)
 from knowresearch.core.retrieval.citation import Citation, CitationBuilder
 from knowresearch.core.schemas import Chunk, Document, SectionBlock
 
@@ -55,6 +59,17 @@ class _MockLLM(LLMProvider):
         return self._response
 
     def generate_with_messages(self, messages, temperature=0.7, max_tokens=2048):
+        self.last_messages = messages
+        return self._response
+
+
+class _MockVLM(VLMProvider):
+    def __init__(self, response: str = "视觉答案[1]"):
+        self._response = response
+        self.last_usage = {"total_tokens": 12}
+        self.last_messages = None
+
+    def generate_with_messages(self, messages, temperature=0.3, max_tokens=2048):
         self.last_messages = messages
         return self._response
 
@@ -210,6 +225,77 @@ def test_build_user_prompt_truncates_long_content():
     assert "x" * 100 in prompt
     assert "x" * 101 not in prompt
     assert "..." in prompt
+
+
+def test_build_visual_messages_contains_text_and_image_parts():
+    citations = [
+        Citation(
+            chunk_id="c1",
+            document_id="d1",
+            document_title="论文.pdf",
+            content="表格内容",
+            index=1,
+            block_type="table",
+            label="表 1",
+            asset_key="visual/1.png",
+        )
+    ]
+    messages = build_visual_messages(
+        "表 1 说明什么？",
+        citations,
+        [
+            {
+                "citation_indices": [1],
+                "data_url": "data:image/png;base64,AAAA",
+                "caption": "表 1",
+            }
+        ],
+    )
+    assert messages[0]["role"] == "system"
+    user_content = messages[-1]["content"]
+    assert isinstance(user_content, list)
+    assert any(part.get("type") == "image_url" for part in user_content)
+    text_parts = [
+        part.get("text", "")
+        for part in user_content
+        if part.get("type") == "text"
+    ]
+    assert any("表 1" in text for text in text_parts)
+    assert any("图像证据" in text for text in text_parts)
+
+
+def test_answer_generator_visual_path():
+    llm = _MockLLM(response="文本答案")
+    vlm = _MockVLM()
+    generator = AnswerGenerator(llm, vlm_provider=vlm)
+    citations = [
+        Citation(
+            chunk_id="c1",
+            document_id="d1",
+            document_title="论文.pdf",
+            content="表格内容",
+            index=1,
+            block_type="table",
+            label="表 1",
+            asset_key="visual/1.png",
+        )
+    ]
+    answer = generator.generate_visual(
+        "表 1 说明什么？",
+        citations,
+        [
+            {
+                "citation_indices": [1],
+                "data_url": "data:image/png;base64,AAAA",
+                "caption": "表 1",
+            }
+        ],
+    )
+
+    assert answer.text == "视觉答案[1]"
+    assert answer.citations[0].chunk_id == "c1"
+    assert vlm.last_messages is not None
+    assert vlm.last_usage == {"total_tokens": 12}
 
 
 def test_build_messages_has_system_and_user():

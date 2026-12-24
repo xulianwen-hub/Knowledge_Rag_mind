@@ -32,6 +32,8 @@ conda-meta/
 data/raw/*
 data/processed/*
 data/index/*
+data/files/*
+data/eval/reports/
 !data/**/.gitkeep
 !data/**/README.md
 

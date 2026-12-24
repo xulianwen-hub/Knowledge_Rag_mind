@@ -15,6 +15,8 @@ DEFAULT_METRICS = [
     "ndcg_at_10",
     "citation_accuracy",
     "citation_coverage",
+    "chunk_recall",
+    "page_recall",
     "no_answer_accuracy",
     "failure_rate",
     "avg_latency_ms",
@@ -69,11 +71,19 @@ def render_markdown(report: EvaluationReport) -> str:
         f"| nDCG@10 | {report.ndcg_at_10} |",
         f"| 引用准确率 | {report.citation_accuracy} |",
         f"| 引用覆盖率 | {report.citation_coverage} |",
-        f"| 无答案准确率 | {report.no_answer_accuracy} |",
-        f"| 失败率 | {report.failure_rate} |",
-        f"| 平均延迟 ms | {report.avg_latency_ms} |",
-        f"| P95 延迟 ms | {report.p95_latency_ms} |",
     ]
+    if report.chunk_recall is not None:
+        lines.append(f"| 证据 chunk 召回 | {report.chunk_recall} |")
+    if report.page_recall is not None:
+        lines.append(f"| 证据页召回 | {report.page_recall} |")
+    lines.extend(
+        [
+            f"| 无答案准确率 | {report.no_answer_accuracy} |",
+            f"| 失败率 | {report.failure_rate} |",
+            f"| 平均延迟 ms | {report.avg_latency_ms} |",
+            f"| P95 延迟 ms | {report.p95_latency_ms} |",
+        ]
+    )
     if report.faithfulness is not None:
         lines.append(f"| 忠实度 | {report.faithfulness} |")
     if report.relevancy is not None:

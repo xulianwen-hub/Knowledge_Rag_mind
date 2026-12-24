@@ -20,14 +20,12 @@ class EvaluationRunner:
         trace_store=None,
         judge: LLMJudge | None = None,
         top_k: int = 5,
-        user_id: str = "eval-user",
         progress_callback: Callable[[int, int], None] | None = None,
     ):
         self.qa_engine = qa_engine
         self.trace_store = trace_store
         self.judge = judge
         self.top_k = top_k
-        self.user_id = user_id
         self.progress_callback = progress_callback
 
     def run(self, cases: list[EvalCase]) -> EvaluationReport:
@@ -51,6 +49,8 @@ class EvaluationRunner:
             ndcg_at_10=_mean([m.ndcg for m in answerable]),
             citation_accuracy=_mean([m.citation_accuracy for m in answerable]),
             citation_coverage=_mean([m.citation_coverage for m in answerable]),
+            chunk_recall=_optional_mean([m.chunk_recall for m in case_metrics]),
+            page_recall=_optional_mean([m.page_recall for m in case_metrics]),
             no_answer_accuracy=_mean(
                 [1.0 if m.no_answer_correct else 0.0 for m in unanswerable]
             ),
@@ -72,7 +72,6 @@ class EvaluationRunner:
             answer = self.qa_engine.answer(
                 case.question,
                 session_id=f"eval-{case.id}",
-                user_id=self.user_id,
             )
             failure = answer.text == SERVICE_UNAVAILABLE_TEXT
         except Exception as e:
@@ -81,18 +80,24 @@ class EvaluationRunner:
 
         latency_ms = round((time.perf_counter() - started_at) * 1000, 2)
         retrieved_titles: list[str] = []
+        trace_citations: list[dict] = []
         answer_text = ""
         if answer is not None:
             answer_text = answer.text
-            retrieved_titles = [
-                citation.document_title
-                for citation in answer.citations
-                if citation.document_title
-            ]
+            retrieved_titles = list(
+                dict.fromkeys(
+                    citation.document_title
+                    for citation in answer.citations
+                    if citation.document_title
+                )
+            )
             if self.trace_store is not None and answer.trace_id:
                 trace = self.trace_store.get(answer.trace_id)
                 if trace is not None:
                     latency_ms = float(trace.metadata.get("duration_ms", latency_ms))
+                    citations = trace.metadata.get("citations")
+                    if isinstance(citations, list):
+                        trace_citations = citations
 
         expected = case.expected_document_titles
         retrieved_top = retrieved_titles[: self.top_k]
@@ -109,8 +114,11 @@ class EvaluationRunner:
             else 0.0
         )
         citation_coverage = recall
+        chunk_recall, page_recall = _evidence_recall(
+            case, answer, trace_citations
+        )
         no_answer_correct = (
-            not case.should_answer and answer_text == NO_ANSWER_TEXT
+            not case.should_answer and _is_no_answer(answer_text)
         )
 
         faithfulness = None
@@ -135,12 +143,73 @@ class EvaluationRunner:
             ndcg=ndcg,
             citation_accuracy=citation_accuracy,
             citation_coverage=citation_coverage,
+            chunk_recall=chunk_recall,
+            page_recall=page_recall,
             no_answer_correct=no_answer_correct,
             latency_ms=latency_ms,
             faithfulness=faithfulness,
             relevancy=relevancy,
             error=error,
         )
+
+
+NO_ANSWER_MARKER = "未找到相关内容"
+
+
+def _evidence_recall(case: EvalCase, answer, trace_citations: list[dict]):
+    """计算证据 chunk 与证据页的召回率。
+
+    优先使用 trace 中实际送入生成阶段的 citations；没有 trace 时退回
+    Answer.citations。没有任何 expected_evidence 的样本返回 (None, None)。
+    """
+    expected = case.expected_evidence
+    if not case.should_answer or not expected or answer is None:
+        return None, None
+
+    if trace_citations:
+        pool = trace_citations
+    else:
+        pool = [citation.model_dump() for citation in answer.citations]
+
+    chunk_hits = 0
+    page_hits = 0
+    for evidence in expected:
+        chunk_match = False
+        page_match = False
+        for item in pool:
+            if item.get("document_title") != evidence.document_title:
+                continue
+            content = item.get("content") or ""
+            if evidence.chunk_id and item.get("chunk_id") == evidence.chunk_id:
+                chunk_match = True
+            if evidence.quote and _quote_in_content(content, evidence.quote):
+                chunk_match = True
+            if evidence.page and item.get("page") == evidence.page:
+                page_match = True
+        chunk_hits += int(chunk_match)
+        page_hits += int(page_match)
+
+    total = len(expected)
+    return (
+        round(chunk_hits / total, 4),
+        round(page_hits / total, 4),
+    )
+
+
+def _quote_in_content(content: str, quote: str) -> bool:
+    if quote in content:
+        return True
+    return "".join(quote.split()) in "".join(content.split())
+
+
+def _is_no_answer(text: str) -> bool:
+    """判断回答是否属于拒答。
+
+    Prompt 要求模型直接回答「未找到相关内容」，模型往往会在此基础上补充一句
+    说明，因此这里按拒答前缀识别，而不是只接受与 NO_ANSWER_TEXT 完全相等。
+    """
+    normalized = text.strip()
+    return normalized == NO_ANSWER_TEXT or normalized.startswith(NO_ANSWER_MARKER)
 
 
 def _mean(values: list[float]) -> float:

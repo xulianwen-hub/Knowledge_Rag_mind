@@ -18,10 +18,10 @@ ASSETS_DIR = ROOT / "docs" / "assets"
 EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
 SHOTS = [
-    ("http://127.0.0.1:8501/?page=chat&demo=1", "01-demo-chat.png", 10000),
-    ("http://127.0.0.1:8501/?page=memory", "02-memory.png", 8000),
-    ("http://127.0.0.1:8501/?page=skills", "03-skills.png", 8000),
-    ("http://127.0.0.1:8501/?page=knowledge", "04-knowledge.png", 8000),
+    ("http://127.0.0.1:8501/?page=overview", "01-rag-overview.png", 10000),
+    ("http://127.0.0.1:8501/?page=chat", "02-rag-chat.png", 8000),
+    ("http://127.0.0.1:8501/?page=knowledge", "03-rag-knowledge.png", 8000),
+    ("http://127.0.0.1:8501/?page=metrics", "04-rag-metrics.png", 8000),
     ("http://127.0.0.1:8000/docs", "05-api-docs.png", 3000),
 ]
 

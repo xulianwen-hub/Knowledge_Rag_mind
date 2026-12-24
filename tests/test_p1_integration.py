@@ -11,7 +11,7 @@ import uuid
 import pytest
 
 from knowresearch.adapters.documents import PostgresDocumentStore
-from knowresearch.adapters.memory import RedisSessionStore
+from knowresearch.adapters.sessions import RedisSessionStore
 from knowresearch.adapters.stores import PostgresVectorStore
 from knowresearch.adapters.traces import PostgresTraceStore
 from knowresearch.core.schemas import Document, Record
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(
 
 POSTGRES_URL = os.getenv(
     "P1_POSTGRES_URL",
-    "postgresql+psycopg2://knowresearch:knowresearch@localhost:5432/knowresearch",
+    "postgresql+psycopg2://knowresearch:knowresearch@localhost:5432/knowresearch_rag",
 )
 REDIS_URL = os.getenv("P1_REDIS_URL", "redis://localhost:6379/10")
 
@@ -69,7 +69,8 @@ def test_postgres_trace_store_integration():
 
 
 def test_postgres_vector_store_integration():
-    store = PostgresVectorStore(POSTGRES_URL, dimension=3)
+    table_name = f"p1_vectors_{uuid.uuid4().hex[:12]}"
+    store = PostgresVectorStore(POSTGRES_URL, dimension=3, table_name=table_name)
     record_id = f"chunk-{uuid.uuid4().hex}"
     record = Record(id=record_id, kind="chunk", content="P1 vector integration")
 
@@ -81,6 +82,17 @@ def test_postgres_vector_store_integration():
         assert results[0][1] > 0.99
     finally:
         store.delete([record_id])
+        store.table.drop(store.engine)
+
+
+def test_postgres_vector_dimension_mismatch_is_rejected():
+    table_name = f"p1_vectors_{uuid.uuid4().hex[:12]}"
+    store = PostgresVectorStore(POSTGRES_URL, dimension=3, table_name=table_name)
+    try:
+        with pytest.raises(RuntimeError, match="向量表"):
+            PostgresVectorStore(POSTGRES_URL, dimension=4, table_name=table_name)
+    finally:
+        store.table.drop(store.engine)
 
 
 def test_redis_session_store_integration():

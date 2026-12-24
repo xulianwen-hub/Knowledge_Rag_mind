@@ -28,7 +28,7 @@ class _FakeEngine:
     def __init__(self, title):
         self.title = title
 
-    def answer(self, question, session_id=None, user_id=None):
+    def answer(self, question, session_id=None):
         return _FakeAnswer(self.title)
 
 

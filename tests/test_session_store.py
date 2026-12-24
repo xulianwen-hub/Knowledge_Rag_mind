@@ -2,7 +2,7 @@
 
 import time
 
-from knowresearch.adapters.memory import SQLiteSessionStore
+from knowresearch.adapters.sessions import SQLiteSessionStore
 from knowresearch.adapters.sqlite_base import close_connection
 
 

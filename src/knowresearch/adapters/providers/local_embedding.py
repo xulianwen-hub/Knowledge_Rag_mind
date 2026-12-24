@@ -15,6 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from knowresearch.adapters.providers.model_paths import resolve_local_model
 from knowresearch.config import settings
 from knowresearch.core.ports import EmbeddingProvider
 
@@ -40,7 +41,10 @@ class LocalBGEZhEmbedding(EmbeddingProvider):
         if self._model is None:
             self._load_model()
         assert self._model is not None
-        return int(self._model.get_sentence_embedding_dimension())
+        getter = getattr(self._model, "get_embedding_dimension", None)
+        if getter is None:
+            getter = self._model.get_sentence_embedding_dimension
+        return int(getter())
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -61,10 +65,18 @@ class LocalBGEZhEmbedding(EmbeddingProvider):
     def _load_model(self) -> None:
         from sentence_transformers import SentenceTransformer
 
-        if self._is_local_model_dir(self._model_dir):
-            model_source: str | Path = self._model_dir
+        local = resolve_local_model(
+            self._model_name,
+            self._model_dir,
+            required_files=(
+                "config.json",
+                "sentence_bert_config.json",
+                "tokenizer.json",
+            ),
+        )
+        if local is not None:
             self._model = SentenceTransformer(
-                str(model_source),
+                str(local),
                 device=self._device,
             )
             return
@@ -73,16 +85,4 @@ class LocalBGEZhEmbedding(EmbeddingProvider):
             self._model_name,
             device=self._device,
             cache_folder=str(self._model_dir),
-        )
-
-    @staticmethod
-    def _is_local_model_dir(model_dir: Path) -> bool:
-        """判断 model_dir 是否是一个已经下载好的 SentenceTransformer 模型目录。"""
-        if not model_dir.exists() or not model_dir.is_dir():
-            return False
-        required_files = ("config.json", "sentence_bert_config.json")
-        if any((model_dir / name).exists() for name in required_files):
-            return True
-        return any(model_dir.glob("*.safetensors")) or any(
-            model_dir.glob("pytorch_model*.bin")
         )

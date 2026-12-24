@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Column, MetaData, String, Table, text
+from sqlalchemy import Column, MetaData, String, Table, select, text
 
 from knowresearch.adapters.postgres_base import (
     JSONType,
@@ -48,10 +48,32 @@ class PostgresVectorStore(VectorStorePort):
         with self.engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         self.metadata.create_all(self.engine)
+        with self.engine.connect() as conn:
+            actual_type = conn.execute(
+                text(
+                    """
+                    SELECT format_type(a.atttypid, a.atttypmod)
+                    FROM pg_attribute AS a
+                    WHERE a.attrelid = CAST(:table_name AS regclass)
+                      AND a.attname = 'embedding'
+                    """
+                ),
+                {"table_name": self._table_name},
+            ).scalar_one()
+        expected_type = f"vector({self._dimension})"
+        if actual_type != expected_type:
+            raise RuntimeError(
+                f"向量表 {self._table_name} 的维度为 {actual_type}，"
+                f"当前模型需要 {expected_type}。请备份数据后重建该向量表。"
+            )
 
     def add(self, records: list[Record], embeddings: list[list[float]]) -> None:
         if len(records) != len(embeddings):
             raise ValueError("records 和 embeddings 数量必须一致")
+        if any(len(embedding) != self._dimension for embedding in embeddings):
+            raise ValueError(
+                f"embedding 维度必须为 {self._dimension}，请检查模型配置。"
+            )
 
         params = [
             {
@@ -83,6 +105,11 @@ class PostgresVectorStore(VectorStorePort):
     ) -> list[tuple[Record, float]]:
         if top_k <= 0:
             return []
+        if len(query_embedding) != self._dimension:
+            raise ValueError(
+                f"query_embedding 维度必须为 {self._dimension}，"
+                f"实际为 {len(query_embedding)}。"
+            )
 
         stmt = text(
             f"""
@@ -103,6 +130,38 @@ class PostgresVectorStore(VectorStorePort):
             (Record(**self._load_data(row["data"])), float(row["score"]))
             for row in rows
         ]
+
+    def get_by_ids(self, record_ids: list[str]) -> list[Record]:
+        if not record_ids:
+            return []
+        stmt = select(self.table.c.data).where(self.table.c.id.in_(record_ids))
+        with self.engine.connect() as conn:
+            rows = conn.execute(stmt).mappings().all()
+        return [Record(**self._load_data(row["data"])) for row in rows]
+
+    def find_visual_anchors(self, labels: list[str]) -> list[Record]:
+        if not labels:
+            return []
+        found: dict[str, Record] = {}
+        with self.engine.connect() as conn:
+            for label in labels:
+                stmt = text(
+                    f"""
+                    SELECT data FROM {self._table_name}
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM jsonb_array_elements_text(
+                            COALESCE(data->'metadata'->'labels', '[]'::jsonb)
+                        ) AS elem
+                        WHERE elem = :label
+                    )
+                    """
+                )
+                rows = conn.execute(stmt, {"label": label}).mappings().all()
+                for row in rows:
+                    record = Record(**self._load_data(row["data"]))
+                    found[record.id] = record
+        return list(found.values())
 
     def delete(self, record_ids: list[str]) -> None:
         if not record_ids:

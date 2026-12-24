@@ -3,7 +3,7 @@
 from knowresearch.core.generation.answer_generator import NO_ANSWER_TEXT
 from knowresearch.core.ports import LLMProvider
 from knowresearch.core.retrieval.citation import Citation
-from knowresearch.core.schemas import EvalCase, Record
+from knowresearch.core.schemas import EvalCase, EvalEvidence, Record
 from knowresearch.evaluation import (
     EvaluationRunner,
     LLMJudge,
@@ -25,7 +25,7 @@ class _FakeQAEngine:
     def __init__(self, answers):
         self.answers = answers
 
-    def answer(self, question, session_id=None, user_id=None):
+    def answer(self, question, session_id=None):
         return self.answers[question]
 
 
@@ -106,6 +106,83 @@ def test_evaluation_runner_metrics():
     assert report.faithfulness == 0.9
     assert report.relevancy == 0.8
     assert report.avg_latency_ms == 116.6667
+
+
+def test_evaluation_runner_dedupes_citation_titles_for_ranking():
+    case = EvalCase(
+        id="e1",
+        question="q1",
+        category="factual",
+        expected_document_titles=["A.pdf"],
+    )
+    answer = _FakeAnswer(
+        "答案",
+        [
+            _citation("A.pdf", 1),
+            _citation("A.pdf", 2),
+            _citation("A.pdf", 3),
+        ],
+    )
+    runner = EvaluationRunner(_FakeQAEngine({"q1": answer}))
+
+    report = runner.run([case])
+
+    metrics = report.cases[0]
+    assert metrics.retrieved_titles == ["A.pdf"]
+    assert metrics.ndcg == 1.0
+    assert report.ndcg_at_10 == 1.0
+    assert report.mrr == 1.0
+    assert report.hit_rate == 1.0
+
+
+def test_evaluation_runner_recognizes_prompt_refusal_phrase():
+    case = EvalCase(
+        id="e1",
+        question="q1",
+        category="unanswerable",
+        should_answer=False,
+    )
+    answer = _FakeAnswer("未找到相关内容。参考资料中没有相关信息。", [])
+    report = EvaluationRunner(_FakeQAEngine({"q1": answer})).run([case])
+
+    assert report.no_answer_accuracy == 1.0
+
+
+def test_evaluation_runner_evidence_recall() -> None:
+    case = EvalCase(
+        id="e1",
+        question="q1",
+        category="method",
+        expected_document_titles=["A.pdf"],
+        expected_evidence=[
+            EvalEvidence(
+                document_title="A.pdf",
+                page=3,
+                chunk_id="c1",
+                quote="关键结论",
+            )
+        ],
+    )
+    answer = _FakeAnswer(
+        "答案",
+        [
+            Citation(
+                chunk_id="c1",
+                document_id="d1",
+                document_title="A.pdf",
+                content="这里是关键结论所在段落。",
+                page=3,
+                index=1,
+            )
+        ],
+    )
+    report = EvaluationRunner(_FakeQAEngine({"q1": answer})).run([case])
+
+    metrics = report.cases[0]
+    assert metrics.chunk_recall == 1.0
+    assert metrics.page_recall == 1.0
+    assert report.chunk_recall == 1.0
+    assert report.page_recall == 1.0
 
 
 def test_report_save_load_compare_and_markdown(tmp_path):
