@@ -196,7 +196,7 @@ python -m pytest
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 远端推送与 CI | ⚠️ | 当前环境无法访问 github.com:443；`rag-only` 与 `v1.0.0` tag 尚未推送，GitHub Actions 未触发 |
+| 远端推送与 CI | ⚠️ | 首次 CI（8be4a6f）失败：评估语料校验测试依赖本地论文；已在 bb65c8e 改为校验 `corpus_manifest.json`，干净 worktree 验证通过。当前网络无法稳定访问 github.com:443，修复提交与 tag 尚未推送，CI 待重跑 |
 
 ## 7. 里程碑
 
@@ -215,6 +215,6 @@ python -m pytest
 - [x] 人工抽检 20 条，引用可追溯、无编造
 - [x] README / 截图 / 限制说明 / 指针与代码一致
 - [x] 代码已提交，本地 tag `v1.0.0` 已打，Release Notes 已写
-- [ ] 推送 `rag-only` 与 tag 到远端并确认 CI 全绿（当前 GitHub 443 不可达）
+- [ ] 推送 `rag-only` 与 tag 到远端并确认 CI 全绿（首次 CI 已定位并修复测试依赖本地语料；当前 GitHub 443 不可达，修复提交待推送重跑）
 
 **本地开发与验收全部完成；仅剩远端推送与 CI 确认。**

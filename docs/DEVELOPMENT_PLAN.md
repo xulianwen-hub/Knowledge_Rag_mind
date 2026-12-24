@@ -188,7 +188,9 @@ python scripts\run_eval.py
 - 推送 `rag-only` 分支；
 - 在 `rag-only` 上打 tag `v1.0.0`，写 Release Notes（功能、指标、已知限制、启动方式）；
 - 退出条件：远端可见 tag 与 Release；CI 绿；`git status` 干净。
-- 当前状态：本地提交与 tag 已完成；当前环境无法访问 github.com:443，推送与 CI 尚未完成。
+- 当前状态：本地提交与 tag 已完成。首次 GitHub Actions 因测试依赖本地语料失败，
+  已改为校验 `corpus_manifest.json` 并在干净 worktree 验证通过；当前网络无法稳定访问
+  github.com:443，修复提交与 tag 尚未推送，CI 待重跑。
 
 ### T3.5 最终验收
 
