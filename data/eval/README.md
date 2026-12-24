@@ -78,6 +78,20 @@ python scripts\run_retrieval_eval.py
 阶段，并报告文档召回、证据 chunk 召回、证据页召回（@5 / @10）与各阶段耗时。
 报告同样写入 `data/eval/reports/`。
 
+### 评估语料与复现
+
+- 评估语料不入库；`data/eval/corpus_manifest.json` 记录源文件的文件名、SHA256
+  与去重信息（62 个文件，61 篇唯一文档）。
+- 复现 v2 指标需要把同一批论文放入 `data/processed/`，然后全量导入：
+
+  ```powershell
+  python scripts\seed.py --all
+  ```
+
+- 如果只是快速演示，使用默认的 `python scripts\seed.py --limit 3` 即可。
+- 评估库中的文档数、chunk 数变化后，`chunk_id` 可能变化；v2 的 `quote` 字段
+  用于跨重建索引兜底匹配证据。
+
 ### 构建与校验
 
 v2 由 [scripts/build_eval_v2.py](../../scripts/build_eval_v2.py) 生成，支持断点续跑：

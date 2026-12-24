@@ -38,6 +38,12 @@ class EvaluationRunner:
         answerable = [m for m in case_metrics if m.should_answer]
         unanswerable = [m for m in case_metrics if not m.should_answer]
         latencies = [m.latency_ms for m in case_metrics]
+        text_latencies = [
+            m.latency_ms for m in case_metrics if not m.uses_visual
+        ]
+        visual_latencies = [
+            m.latency_ms for m in case_metrics if m.uses_visual
+        ]
 
         report = EvaluationReport(
             total=len(case_metrics),
@@ -57,6 +63,13 @@ class EvaluationRunner:
             failure_rate=_mean([1.0 if m.failure else 0.0 for m in case_metrics]),
             avg_latency_ms=_mean(latencies),
             p95_latency_ms=_percentile(latencies, 95),
+            text_p95_latency_ms=_percentile(text_latencies, 95),
+            visual_p95_latency_ms=(
+                _percentile(visual_latencies, 95)
+                if visual_latencies
+                else None
+            ),
+            visual_case_count=len(visual_latencies),
             faithfulness=_optional_mean([m.faithfulness for m in case_metrics]),
             relevancy=_optional_mean([m.relevancy for m in case_metrics]),
             cases=case_metrics,
@@ -68,10 +81,19 @@ class EvaluationRunner:
         answer = None
         failure = False
         error = ""
+        session_id = f"eval-{case.id}"
+        # 同一评估题会在多次运行间复用 session_id；先清理旧历史，
+        # 避免上一轮回答进入本轮上下文，污染单轮评估。
+        session_store = getattr(self.qa_engine, "session_store", None)
+        if session_store is not None:
+            try:
+                session_store.delete_session(session_id)
+            except Exception:
+                pass
         try:
             answer = self.qa_engine.answer(
                 case.question,
-                session_id=f"eval-{case.id}",
+                session_id=session_id,
             )
             failure = answer.text == SERVICE_UNAVAILABLE_TEXT
         except Exception as e:
@@ -120,6 +142,15 @@ class EvaluationRunner:
         no_answer_correct = (
             not case.should_answer and _is_no_answer(answer_text)
         )
+        evidence_pool = trace_citations
+        if not evidence_pool and answer is not None:
+            evidence_pool = [
+                citation.model_dump() for citation in answer.citations
+            ]
+        uses_visual = any(
+            item.get("block_type") in _VISUAL_BLOCK_TYPES
+            for item in evidence_pool
+        )
 
         faithfulness = None
         relevancy = None
@@ -133,7 +164,7 @@ class EvaluationRunner:
             question=case.question,
             category=case.category,
             should_answer=case.should_answer,
-            answered=bool(answer_text) and answer_text != NO_ANSWER_TEXT,
+            answered=bool(answer_text) and not _is_no_answer(answer_text),
             failure=failure,
             expected_titles=expected,
             retrieved_titles=retrieved_titles,
@@ -147,6 +178,7 @@ class EvaluationRunner:
             page_recall=page_recall,
             no_answer_correct=no_answer_correct,
             latency_ms=latency_ms,
+            uses_visual=uses_visual,
             faithfulness=faithfulness,
             relevancy=relevancy,
             error=error,
@@ -154,6 +186,7 @@ class EvaluationRunner:
 
 
 NO_ANSWER_MARKER = "未找到相关内容"
+_VISUAL_BLOCK_TYPES = {"figure", "table", "formula"}
 
 
 def _evidence_recall(case: EvalCase, answer, trace_citations: list[dict]):

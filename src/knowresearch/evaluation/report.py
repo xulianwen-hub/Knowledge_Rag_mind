@@ -26,6 +26,7 @@ class CaseMetrics(BaseModel):
     page_recall: float | None = None
     no_answer_correct: bool = False
     latency_ms: float = 0.0
+    uses_visual: bool = False
     faithfulness: float | None = None
     relevancy: float | None = None
     error: str = ""
@@ -49,6 +50,9 @@ class EvaluationReport(BaseModel):
     failure_rate: float = 0.0
     avg_latency_ms: float = 0.0
     p95_latency_ms: float = 0.0
+    text_p95_latency_ms: float = 0.0
+    visual_p95_latency_ms: float | None = None
+    visual_case_count: int = 0
     faithfulness: float | None = None
     relevancy: float | None = None
     cases: list[CaseMetrics] = Field(default_factory=list)

@@ -19,13 +19,19 @@ def main() -> None:
         default=str(resolve_project_path(settings.data.processed_dir)),
     )
     parser.add_argument("--limit", type=int, default=3)
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="导入目录下全部文档（忽略 --limit），用于重建评估语料",
+    )
     args = parser.parse_args()
 
     directory = Path(args.path)
     if not directory.is_dir():
         raise SystemExit(f"目录不存在: {directory}")
     pipeline = build_production_ingest_pipeline()
-    summary = pipeline.ingest_directory(str(directory), limit=args.limit)
+    limit = None if args.all else args.limit
+    summary = pipeline.ingest_directory(str(directory), limit=limit)
     for result in summary.results:
         name = Path(result.file_path).name
         if result.error:

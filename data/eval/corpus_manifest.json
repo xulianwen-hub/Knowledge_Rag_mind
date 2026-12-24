@@ -1,0 +1,386 @@
+{
+  "note": "评估语料清单：论文不入库；复现 v2 指标需要同一批文件（按 sha256 校验）。",
+  "total_files": 62,
+  "unique_hashes": 61,
+  "duplicate_groups": 1,
+  "duplicates": {
+    "bdcc27f0af83": [
+      "基于物理信息神经网络的非均质材料力学研究进展_林从建 (1).pdf",
+      "基于物理信息神经网络的非均质材料力学研究进展_林从建.pdf"
+    ]
+  },
+  "files": [
+    {
+      "filename": "Myring型回转体直航阻力计算及艇型优化_庞永杰.pdf",
+      "hash": "3ed259c3290600286f98bcc21f9e2bce4cec399af395c2911c50e063f20c60fd",
+      "size_bytes": 993120,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "Unmanned_Underwater_Vehicle_Drag_Prediction_Model.docx",
+      "hash": "0698bc9c9553d7940d3c3e9c53dbca464719e7f61b5b8e39e432dd4be7ec38d2",
+      "size_bytes": 153247,
+      "suffix": ".docx"
+    },
+    {
+      "filename": "人工智能加速科学仿真、设计、控制和发现_吴泰霖.pdf",
+      "hash": "9f23f2b0d1069ba571d4ebc381a4ff55c9660f3ea87ad74620641163f3f0e9aa",
+      "size_bytes": 1997352,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "人类视觉启发的模糊卷积神经网络_顾苏杭.pdf",
+      "hash": "1fc4f14bcb39a57ebb7d742e3d2b1a7a1e72d0c30d3455213d97a13daece03de",
+      "size_bytes": 1271103,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "低气压射频感性耦合等离子体源的三维快速流体模拟研究_赵明亮.pdf",
+      "hash": "337c773abeda789677d17ad717586fd4b4665aaaba7d7da5460659a4df3f713b",
+      "size_bytes": 15650134,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "各向异性扩散方程的神经网络算法_欧阳浩聪.pdf",
+      "hash": "2a792b41950f1a1821ce47f9ea5589c3af942fb3e82d663bc417feee69fa5811",
+      "size_bytes": 14119853,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "国外大型无人水下航行器发展综述_钟宏伟.pdf",
+      "hash": "ecddc2972a5a25fd1a3b8fe3d715c0e00d227e49aca8c875dc4c37e4a3bdce41",
+      "size_bytes": 951066,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于CNN-LSTM-At...风电机组状态监测与健康评估_朱岸锋.pdf",
+      "hash": "24d7c6a31876cfc2f3a051bf75bba3b5ab0cdb72c0a6c441c305560b1faa35e0",
+      "size_bytes": 1284795,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于CPM-YOLO的道路头盔检测方法_强浩南.pdf",
+      "hash": "ac6062e213e2af25389f1caa210096794a4fd7b5ae03fdac56095d5e26a7e5e7",
+      "size_bytes": 1478841,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于GPU的三维流体实时模拟_陈轶.pdf",
+      "hash": "b7cad02f8c72dd09b775cb1d71cfa96ea7b42cb871f209424dbd5490780bd2dc",
+      "size_bytes": 6222804,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于PINN的源迭代法求解及加速算法研究_江勇.pdf",
+      "hash": "c0cf8e8e7903962cd1022bf6bd2c4ea11365fd7b6eb3acad3ce9b70aef0c8034",
+      "size_bytes": 1681556,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于PINN的细长体飞行器气动特性预测研究_王康晋.pdf",
+      "hash": "75e082e9f427a5d2b15674afc0d7744fa3980aaf212fd837b2edaa8aa4ae55d8",
+      "size_bytes": 2000188,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于SPH的三维流体模拟_谭小辉.pdf",
+      "hash": "0c322492a5a2a0722a3ca8b0e1ec554730244577e902dfe58daa9725e6227264",
+      "size_bytes": 680719,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于Takagi-Sugeno模糊神经网络的欠驱动无人艇直线航迹跟踪控制_董早鹏.pdf",
+      "hash": "34639d6f9811325cb8b578c7503abeaf7157f7bdc2dc5721c123a1e7f9273ebb",
+      "size_bytes": 1697684,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于伪标签细化的域适应TSK模糊分类器_张馨匀.pdf",
+      "hash": "e80a94563cbbfa7ae633dfb603d0a2741e2ffad5a4bee4127270685747024ec9",
+      "size_bytes": 1643572,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于减聚类ANFIS模型的船舶横摇运动实时预测_张泽国.pdf",
+      "hash": "a66520263ba5e4c40cd0fd32c5aef68ccb0494768238abec1343c63a932546a7",
+      "size_bytes": 280692,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于多模态融合的脊柱图像分割方法_代广鑫.pdf",
+      "hash": "7bd7d032a1f0160670aadf4504ab6cd642d50f3b8c5964af497216b861484911",
+      "size_bytes": 1335152,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于多路径动态卷积的YOL...v5无人机航拍目标检测模型_宋苏.pdf",
+      "hash": "9894d5ae18fdbd893ffcdffdab6405d80d9309a6f73a53458fceb874d4994d65",
+      "size_bytes": 1787516,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于并行重采样物理信息神经网络的二维和三维流体动力学模拟_苟志勇.pdf",
+      "hash": "1731d7b246f3e6b997afb32fe9f0a036612877274f33820e427ffcb0ef64fbb9",
+      "size_bytes": 1482281,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于掩码神经网络的旋转襟翼流动预测控制_王非同.pdf",
+      "hash": "2a598bea9a82ee98b5cdc807c9ab272bb4514a67d98228c41ee072f542c6d4dc",
+      "size_bytes": 2090238,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于改进YOLOv8n的液晶屏Mura缺陷检测_陈顺龙.pdf",
+      "hash": "cd66e21b48e9ae83ffb227a8fa33ae9ed3cce4653632bfd408a789d78500e745",
+      "size_bytes": 1220175,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于时间权重的物理信息神经网络求解非稳态偏微分方程_韦昌.pdf",
+      "hash": "d8bfc7d50166273cb8524452b1dfa30d3921c30e35f30f8c087ff6e199917a8f",
+      "size_bytes": 1486623,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的水库调度研究_王飞龙.pdf",
+      "hash": "4c2490b641b7a32c2b7eb8b6dd76d3f1d2786442eb9bb96f30c2b72ca479b52f",
+      "size_bytes": 1368387,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的船舶螺旋桨尾流场重构_侯先瑞.pdf",
+      "hash": "beffc6bca5df616e04c94fcde73f71a1fcd32b9780c9bf375fd764de27a253e1",
+      "size_bytes": 1275646,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的通用网格生成方法_张浩轩.pdf",
+      "hash": "e3a906306efdaf2369a6457b69d9339c775357792576eda9f55177a7939e44b1",
+      "size_bytes": 1266023,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的金属多轴疲劳寿命预测进展_张颛利.pdf",
+      "hash": "02f4bc4bd5a1ae8efaed0e3b126a2e528fab4c8b0b87c582033f81a5b82a53c8",
+      "size_bytes": 1775134,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的非均质材料力学研究进展_林从建 (1).pdf",
+      "hash": "bdcc27f0af83fda4dbdb1ed4fa3352e83a1d41e4e3f57ec32ae43c000c869ac7",
+      "size_bytes": 1632542,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的非均质材料力学研究进展_林从建.pdf",
+      "hash": "bdcc27f0af83fda4dbdb1ed4fa3352e83a1d41e4e3f57ec32ae43c000c869ac7",
+      "size_bytes": 1632542,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于物理信息神经网络的高维数据预测方法及其应用研究_王岩.pdf",
+      "hash": "bbb546bffc8a3924c43b97f7059c50d389f369627099701ec629b5a0c86f9ea0",
+      "size_bytes": 2605551,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于确定性及稳健性优化的水下航行器外形减阻研究_张笑龙.pdf",
+      "hash": "86e66034a4af7558e9f08f6dd6fe305900a8d4d762deca082ca67d07e8a489b3",
+      "size_bytes": 1735414,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于神经算子与类物理信息神经网络智能求解新进展_李道伦.pdf",
+      "hash": "27f15a4a5dafe56de6477983661ebf32ff4c8b32f8f57552c641b73fe4aca29a",
+      "size_bytes": 1865467,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "基于神经网络的船舶辐射噪声预报方法_黄欣.pdf",
+      "hash": "b6a975355e3fa898de21405a5c0d56217043b5e354e920e71334808c88e7ca15",
+      "size_bytes": 1318013,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "大功率射频感性耦合负氢离子源的三维流体力学数值模拟研究_王英杰.pdf",
+      "hash": "5c275c1560b12b5c7ea941bcb85d5e6f66e8ecabca0b957974f07520ab1d2395",
+      "size_bytes": 7891296,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "改进RT-DETR的遥感图像小目标检测算法_沈涛.pdf",
+      "hash": "1541caacffca0f63829c3632e456a7da50e60c14e0bd696c827bb5e0106935fa",
+      "size_bytes": 1345515,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "无人潜航器发展历程及运用优势研究_陈昭.pdf",
+      "hash": "4a03ae4cba8837773b484e66bbf052113956a68077514280c91f791176f7ee90",
+      "size_bytes": 1427754,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "某大型测量船水下辐射噪声分析与控制_叶昊.pdf",
+      "hash": "209bf8c348a3f19db1f1d908f3339956b6bdda9a7c9930eb00ad10c2bdf61808",
+      "size_bytes": 1214682,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "水下无人航行器多目标优化设计研究进展_吴昌脉.pdf",
+      "hash": "f8b38fd58c2b0e83916d2c792a6e4917c5ff31e128fa5014490ae9db10dc65a4",
+      "size_bytes": 1922136,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "水下无人航行器编队协同搜索研究综述_王中.pdf",
+      "hash": "4108601ba05502c72f9bb31627eb0fe687e003600c05664bd7706df05b54c06f",
+      "size_bytes": 1794366,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "水下航行器流噪声特性数值计算研究_李闯.pdf",
+      "hash": "ada7c29fc45c768ed7bfc17ad462de9ababbf5c7667c7680e57f620233c85aa3",
+      "size_bytes": 4570309,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "水下航行器辐射噪声仿真及试验研究_吴萌.pdf",
+      "hash": "e11be4e8da16c9d93a6eeb63b4e8e84e840caaaac3328621a47728f5d191b017",
+      "size_bytes": 1249788,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "求解单层织物热湿耦合模型正...问题的物理信息神经网络方法_蔡启凡.pdf",
+      "hash": "eff5e9fbfe9c7ef34d5f82fec456a14094378239d468111aa0b89db85856fdf2",
+      "size_bytes": 1074589,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "海底对无人水下航行器水动力性能的影响_李鹏.pdf",
+      "hash": "69361a7252b2936b8e319c2af8cfbee6b58f8a9919f1277d7011b122e25e6323",
+      "size_bytes": 2770426,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "深海载人潜水器上浮姿态水动力特性分析_王杉.pdf",
+      "hash": "29297028cd9398bd6434d2d444be7c6828a7ce8b00f681d2dcec359f93e5a833",
+      "size_bytes": 2254971,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "潜艇近水面航行兴波特征研究_邱云明.pdf",
+      "hash": "f04b65bf727bb29b7b68da1060c6b4dcb67b1a54744d1f0c5db1df0f87d48457",
+      "size_bytes": 1893836,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "潜艇阻力与流场的数值模拟与验证及艇型的数值优化研究_张楠.pdf",
+      "hash": "fe9221f0d151be414e8565d204e51ec402e10dfc7c1d39d421f4ff4da3aa78da",
+      "size_bytes": 1924664,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "物理信息神经网络的应用与研究进展_刘肖廷.pdf",
+      "hash": "93e2d7ca28084850879d0ff4c30d76c5b88e920622d554f955e8f3b77e0d45de",
+      "size_bytes": 1661161,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "物理信息神经网络驱动的井筒温度场求解方法_刘雪琪.pdf",
+      "hash": "37aedf0e6e1125b01eaeca62fb571c0bdff78111caf124682c612c29010ea387",
+      "size_bytes": 1583174,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "科考船水下辐射噪声全生命周期控制技术研究_叶林昌.pdf",
+      "hash": "41cdf01e1b8cf327d96e5d94815eb67ddea8d1086c5fa4b788569a43ac8b39c8",
+      "size_bytes": 1796199,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "考虑多约束条件的舰船航行姿态自适应控制算法_刘洋.pdf",
+      "hash": "2bf74666040529f7b8645e12ca54720faee81459188938d431570bdaf931bfd5",
+      "size_bytes": 1634441,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "舵型参数对襟翼舵升力特性影响的数值计算研究_杨立.pdf",
+      "hash": "7061cd85bdfcf3e6cd0fd467139094ec4a3dc5b6c17aefccfd632a62918d1be9",
+      "size_bytes": 1114465,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "船舶水下辐射噪声特征获取方法研究_邢军华.pdf",
+      "hash": "4f2b82b38165026b8dc686aff88f8df6e326b2ca369521a0d68c48e27d63dbf3",
+      "size_bytes": 19980849,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "船舶节能研究与实船分析_王小龙.pdf",
+      "hash": "136ba5cee173d70e58dc1a3010059a0e94293231de499e795ad8759ad30d4a01",
+      "size_bytes": 328634,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "船舶襟翼舵伺服控制系统设计与实现_林瑞仕.pdf",
+      "hash": "a21808ef67d2b514aa872ce3fe500162273ec5d9672683945f11a3f58ac62818",
+      "size_bytes": 6945227,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "船舶襟翼舵性能优化方案.pdf",
+      "hash": "29bb9babb44bd27c5c8072fe9d4e995f372e82035b83f20b8502d7869a5e8a30",
+      "size_bytes": 2295120,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "船舶襟翼舵神经网络控制伺服系统_刘胜.pdf",
+      "hash": "3d725ab1d6aedaf09520c83c1f891d97f8133cb8ac47a630e6889ffa5e7e3227",
+      "size_bytes": 845517,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "船舶辐射噪声仿真及其评价方法_孙硕.pdf",
+      "hash": "d3d3e736487552f794c60007135af888775ca1edf7ce4beb92c93eeab6cc5c33",
+      "size_bytes": 1858514,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "融合深浅层次知识的自学习TSK模糊癫痫辅助检测算法_施奇环.pdf",
+      "hash": "18f6176de3f7c76670063623bb176ebd8a73d2721340318d0ce3eb5cc2f4ef44",
+      "size_bytes": 880788,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "融合边界层理论的多级TSK-PINN级联阻力预测模型分析.pdf",
+      "hash": "fe4b05271ec8bf5429845a9984934fdba3dad8ca279fc37a79704556be89cdbc",
+      "size_bytes": 3730702,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "襟翼参数对襟翼舵水动力特性的影响_左财宝.pdf",
+      "hash": "5a595e9b61b2ea40bf89f7d837a1901e375d7fe3f1658d6f0b50421a438088ac",
+      "size_bytes": 1487379,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "面向使命的无人水下航行器自适应行为控制方法研究_孙雷.pdf",
+      "hash": "cdd584eed14f482896a4ad6230cb92302c7154f97cfc5942515500ef0af85107",
+      "size_bytes": 3975350,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "面向流体力学的物理神经网络综述_田松岩.pdf",
+      "hash": "875dd0e1bbd3ac157559b80f7567324770eebd32a5d9c2e1e6ee4c9075321f10",
+      "size_bytes": 2091043,
+      "suffix": ".pdf"
+    },
+    {
+      "filename": "面向癫痫EEG信号检测的对抗混合TSK模糊分类器_于林表.pdf",
+      "hash": "cc3db6a6d135816720e0413f6e1162a6f051f01399ef0196d673103abcdf8ba8",
+      "size_bytes": 2084881,
+      "suffix": ".pdf"
+    }
+  ]
+}

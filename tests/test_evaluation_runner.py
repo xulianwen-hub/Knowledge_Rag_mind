@@ -21,12 +21,26 @@ class _FakeAnswer:
         self.trace_id = trace_id
 
 
+class _FakeSessionStore:
+    def __init__(self):
+        self.deleted: list[str] = []
+
+    def delete_session(self, session_id: str) -> None:
+        self.deleted.append(session_id)
+
+
 class _FakeQAEngine:
     def __init__(self, answers):
         self.answers = answers
 
     def answer(self, question, session_id=None):
         return self.answers[question]
+
+
+class _FakeQAEngineWithSession(_FakeQAEngine):
+    def __init__(self, answers):
+        super().__init__(answers)
+        self.session_store = _FakeSessionStore()
 
 
 class _FakeTraceStore:
@@ -106,6 +120,40 @@ def test_evaluation_runner_metrics():
     assert report.faithfulness == 0.9
     assert report.relevancy == 0.8
     assert report.avg_latency_ms == 116.6667
+    assert report.text_p95_latency_ms == 200.0
+    assert report.visual_case_count == 0
+    assert report.visual_p95_latency_ms is None
+
+
+def test_evaluation_runner_splits_visual_latency():
+    case = EvalCase(
+        id="e1",
+        question="q1",
+        category="method",
+        expected_document_titles=["A.pdf"],
+    )
+    citation = _citation("A.pdf", 1)
+    citation.block_type = "figure"
+    answer = _FakeAnswer("答案", [citation], "t1")
+    trace_store = _FakeTraceStore(
+        {
+            "t1": Record(
+                kind="trace",
+                metadata={
+                    "duration_ms": 500,
+                    "citations": [citation.model_dump()],
+                },
+            )
+        }
+    )
+
+    report = EvaluationRunner(
+        _FakeQAEngine({"q1": answer}), trace_store=trace_store
+    ).run([case])
+
+    assert report.visual_case_count == 1
+    assert report.visual_p95_latency_ms == 500.0
+    assert report.cases[0].uses_visual is True
 
 
 def test_evaluation_runner_dedupes_citation_titles_for_ranking():
@@ -135,6 +183,22 @@ def test_evaluation_runner_dedupes_citation_titles_for_ranking():
     assert report.hit_rate == 1.0
 
 
+def test_evaluation_runner_clears_stale_session_before_case():
+    case = EvalCase(
+        id="e1",
+        question="q1",
+        category="factual",
+        expected_document_titles=["A.pdf"],
+    )
+    engine = _FakeQAEngineWithSession(
+        {"q1": _FakeAnswer("答案", [_citation("A.pdf", 1)], "t1")}
+    )
+
+    EvaluationRunner(engine).run([case])
+
+    assert engine.session_store.deleted == ["eval-e1"]
+
+
 def test_evaluation_runner_recognizes_prompt_refusal_phrase():
     case = EvalCase(
         id="e1",
@@ -146,6 +210,7 @@ def test_evaluation_runner_recognizes_prompt_refusal_phrase():
     report = EvaluationRunner(_FakeQAEngine({"q1": answer})).run([case])
 
     assert report.no_answer_accuracy == 1.0
+    assert report.cases[0].answered is False
 
 
 def test_evaluation_runner_evidence_recall() -> None:

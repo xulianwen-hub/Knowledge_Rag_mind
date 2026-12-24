@@ -21,6 +21,8 @@ DEFAULT_METRICS = [
     "failure_rate",
     "avg_latency_ms",
     "p95_latency_ms",
+    "text_p95_latency_ms",
+    "visual_p95_latency_ms",
 ]
 
 
@@ -84,6 +86,13 @@ def render_markdown(report: EvaluationReport) -> str:
             f"| P95 延迟 ms | {report.p95_latency_ms} |",
         ]
     )
+    if report.visual_case_count:
+        lines.append(f"| 视觉题数量 | {report.visual_case_count} |")
+        lines.append(f"| 文本题 P95 延迟 ms | {report.text_p95_latency_ms} |")
+        if report.visual_p95_latency_ms is not None:
+            lines.append(
+                f"| 视觉题 P95 延迟 ms | {report.visual_p95_latency_ms} |"
+            )
     if report.faithfulness is not None:
         lines.append(f"| 忠实度 | {report.faithfulness} |")
     if report.relevancy is not None:

@@ -114,6 +114,13 @@ python -m pytest
 python scripts\run_eval.py --limit 10
 ```
 
+v2 评估使用同一批论文，论文本身不入库；语料清单见
+`data/eval/corpus_manifest.json`，全量导入使用：
+
+```powershell
+python scripts\seed.py --all
+```
+
 启动 PostgreSQL 和 Redis 后，可同时运行真实集成测试：
 
 ```powershell
