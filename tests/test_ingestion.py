@@ -321,6 +321,52 @@ def test_visual_extraction_and_linking(tmp_path):
     assert visual.id in text_chunk.metadata["linked_visual_ids"]
 
 
+def test_visual_extraction_keeps_body_page_when_references_share_page(tmp_path):
+    """正文与参考文献同页时，不能因为参考文献排在后面而跳过整页视觉块。"""
+    from knowresearch.ingestion.visuals import extract_visual_chunks
+
+    pdf_path = tmp_path / "visual_with_refs.pdf"
+    _create_visual_test_pdf(str(pdf_path))
+    document = Document(
+        source=str(pdf_path),
+        metadata={
+            "file_name": "visual_with_refs.pdf",
+            "file_hash": "visualrefshash",
+            "file_type": "pdf",
+            "total_pages": 1,
+        },
+    )
+    sections = [
+        SectionBlock(
+            content="",
+            metadata={
+                "document_id": document.id,
+                "section_title": "Results",
+                "page_start": 1,
+                "page_end": 1,
+                "order_index": 0,
+                "is_reference": False,
+            },
+        ),
+        SectionBlock(
+            content="",
+            metadata={
+                "document_id": document.id,
+                "section_title": "References",
+                "page_start": 1,
+                "page_end": 1,
+                "order_index": 1,
+                "is_reference": True,
+            },
+        ),
+    ]
+
+    extraction = extract_visual_chunks(str(pdf_path), document, sections)
+
+    assert len(extraction.chunks) == 1
+    assert extraction.chunks[0].metadata["block_type"] == "figure"
+
+
 def test_pipeline_indexes_visual_chunks(tmp_path):
     source_dir = tmp_path / "source"
     source_dir.mkdir()

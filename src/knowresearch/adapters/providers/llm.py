@@ -16,6 +16,8 @@ class DeepSeekLLM(LLMProvider):
     """基于 DeepSeek API 的 LLM 适配器。"""
 
     def __init__(self):
+        if not settings.llm.api_key:
+            raise ValueError("缺少 DEEPSEEK_API_KEY 配置")
         self._client = OpenAI(
             api_key=settings.llm.api_key,
             base_url=settings.llm.base_url,

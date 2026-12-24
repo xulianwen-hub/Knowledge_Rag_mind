@@ -83,6 +83,10 @@ def build_reranker() -> RerankerProvider:
 def build_llm() -> LLMProvider:
     if settings.app.demo_mode:
         return DemoLLM()
+    if not settings.llm.api_key:
+        raise ValueError(
+            "缺少 DEEPSEEK_API_KEY 配置；离线演示请设置 DEMO_MODE=true"
+        )
     return DeepSeekLLM()
 
 

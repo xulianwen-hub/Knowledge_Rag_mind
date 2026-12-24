@@ -18,3 +18,5 @@ jobs:
           pip install -e ".[dev]"
       - name: Run tests
         run: python -m pytest tests -q
+      - name: Run offline smoke
+        run: python scripts/smoke.py

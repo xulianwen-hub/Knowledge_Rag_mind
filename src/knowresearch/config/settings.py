@@ -28,9 +28,15 @@ def _env_bool(key: str, default: bool = False) -> bool:
 
 
 class LLMConfig(BaseModel):
-    """OpenAI 兼容聊天模型配置。"""
+    """OpenAI 兼容聊天模型配置。
 
-    api_key: str = Field(default_factory=lambda: _env("DEEPSEEK_API_KEY", ""))
+    api_key 允许为空：离线测试 / 演示模式不应因为缺少外部 Key 而无法导入配置；
+    真正的缺失在非 demo 模式构建 LLM 时给出明确错误。
+    """
+
+    api_key: str = Field(
+        default_factory=lambda: os.getenv("DEEPSEEK_API_KEY", "").strip()
+    )
     base_url: str = Field(
         default_factory=lambda: _env(
             "DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"

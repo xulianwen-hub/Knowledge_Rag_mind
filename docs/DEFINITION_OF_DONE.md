@@ -110,8 +110,8 @@ python scripts\smoke.py
 ```
 
 - 说明：离线测试允许真实依赖相关用例 `skipped`，但离线用例必须全绿；
-- 当前代码存在阻塞项：`DEEPSEEK_API_KEY` 缺失时，`knowresearch.config` 在导入阶段即抛错，
-  导致 CI 和离线冒烟失败。必须先修复。
+- 该阻塞项已在 M1 修复：缺少 `DEEPSEEK_API_KEY` 时配置可正常导入，
+  只有非 demo 模式真正构建 LLM 时才给出明确错误。
 
 ### 4.2 真实依赖集成
 
@@ -122,7 +122,7 @@ $env:RUN_P1_INTEGRATION="1"
 python -m pytest
 ```
 
-要求：**全部 116 条测试通过，0 failed，0 skipped。**
+要求：**全部 121 条测试通过（116 条离线 + 5 条真实依赖集成），0 failed，0 skipped。**
 
 ### 4.3 端到端验收（真实服务）
 
@@ -143,10 +143,10 @@ python -m pytest
 
 ### 4.4 仓库状态
 
-- 当前 `rag-only` 重构必须提交；建议合并到 `main` 后打 tag；
+- 当前 `rag-only` 重构必须提交；**v1.0 保持在 `rag-only`，不合并 `main`，tag 也打在 `rag-only`**；
 - `git status` 干净（仅忽略的数据目录可有文件）；
 - CI（`.github/workflows/tests.yml`）全绿；
-- 无失效代码、无残留个人临时文件、无与纯 RAG 定位矛盾的文字；
+- 仓库内无失效代码、无残留个人临时文件（工作区已忽略的文件不计）、无与纯 RAG 定位矛盾的文字；
 - 版本号从 `0.2.0` 调整为 `1.0.0`；
 - 打 tag：`v1.0.0`，并写 Release Notes（功能、指标、已知限制）。
 
@@ -160,15 +160,16 @@ python -m pytest
 - 启动脚本与依赖清单可复现；
 - 许可证与 Git 仓库可公开访问。
 
-## 6. 当前状态（2026-12-24 快照）
+## 6. 当前状态（2026-12-24，M1 完成后快照）
 
 ### 已完成
 
 | 项目 | 证据 |
 |---|---|
 | 纯 RAG 核心链路 | 摄取 / 混合检索 / 重排 / 引用 / 流式 / 多轮 / 视觉均已实现 |
-| 离线测试 | `111 passed, 5 skipped`（5 条为真实依赖集成测试） |
-| 离线冒烟 | `scripts/smoke.py` 通过，示例文档 48 chunks、3 citations |
+| 离线测试 | `116 passed, 5 skipped`（5 条为真实依赖集成测试） |
+| 无 Key 干净环境 | 移走 `.env` 并清空 Key 环境变量后，配置导入、`pytest` 与 `smoke.py` 均通过 |
+| 离线冒烟 | `scripts/smoke.py` 使用内置示例通过：12 chunks、3 visual blocks、3 citations |
 | v1 端到端评估 | 30 题，hit 1.0 / recall 0.98 / citation 0.98 / no-answer 1.0 / failure 0 |
 | v2 纯检索评估 | 68 题，hybrid_rerank chunk@5 0.8676 / page@5 0.9118 |
 | 前端与截图 | 四个页面代码与 5 张截图已存在 |
@@ -178,25 +179,24 @@ python -m pytest
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 无 Key 干净环境 | ❌ | 缺 `DEEPSEEK_API_KEY` 时导入 `settings` 直接失败，CI 与离线冒烟受影响 |
 | 真实依赖集成测试 | ⚠️ | 当前 Docker 未启动，5 条集成测试跳过，未验证 |
 | v2 端到端评估 | ❌ | 目前只有 68 题纯检索报告，90 题端到端报告尚未跑出 |
 | v2 无答案准确率 | ❌ | 17 道域内近似无答案尚未经过端到端验证 |
 | 真实服务端到端验收 | ❌ | 尚无自动化脚本与验收记录 |
-| 版本发布 | ⚠️ | `rag-only` 分支有大量未提交改动，无 tag、无 Release Notes |
+| 版本发布 | ⚠️ | `rag-only` 已提交到 M1；尚无 v1.0.0 tag 与 Release Notes |
 | 指标文档化 | ⚠️ | README 未写入实测指标；评估报告被 Git 忽略，需要摘要化 |
-| 代码清理 | ⚠️ | 存在旧模块残留 docstring、空包、个人临时文件等 |
+| 代码清理 | ✅ | 旧空包、失效 docstring、空 requirements 目录已清理；历史 milestone 注释保留 |
 
 ## 7. 里程碑
 
-- **M1 工程可复现**：提交当前重构、修复无 Key 配置、清理残留、离线测试与 smoke 在干净环境通过。
+- **M1 工程可复现（已完成）**：提交当前重构、修复无 Key 配置、清理残留、离线测试与 smoke 在干净环境通过。
 - **M2 质量达标**：启动 Docker 跑集成测试；跑通 v2 90 题端到端并达到第 3 节门槛；检索基线不回归。
 - **M3 发布收口**：完成真实服务端到端验收、补齐 README 指标与限制、更新截图、打 `v1.0.0` tag。
 
 ## 8. 最终验收清单
 
 - [ ] 干净环境：`pytest` 离线用例全绿，`smoke.py` 通过
-- [ ] 真实依赖：`RUN_P1_INTEGRATION=1 pytest` 116 条全绿
+- [ ] 真实依赖：`RUN_P1_INTEGRATION=1 pytest` 121 条全绿
 - [ ] v2 90 题端到端报告达到全部门槛
 - [ ] v2 纯检索四阶段报告产出完整，hybrid_rerank 达到门槛且各阶段相对基线不回归
 - [ ] v1 30 题回归报告达到全部门槛

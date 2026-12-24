@@ -205,7 +205,18 @@ def _find_section(sections: list[SectionBlock], page: int) -> SectionBlock | Non
     ]
     if not matches:
         return None
-    return max(matches, key=lambda section: int(section.metadata.get("order_index", 0)))
+    # 一页可能同时包含正文和参考文献。优先取正文 section，避免因为
+    # 参考文献恰好排在页尾就把整页（连同其中的图/表/公式）全部跳过。
+    body = [
+        section
+        for section in matches
+        if not bool(section.metadata.get("is_reference"))
+    ]
+    candidates = body or matches
+    return max(
+        candidates,
+        key=lambda section: int(section.metadata.get("order_index", 0)),
+    )
 
 
 def _refs_for_key(blocks: list[_TextBlock], key: str) -> list[str]:

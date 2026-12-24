@@ -56,10 +56,13 @@ python scripts/setup_env.py
 复制 `.env.example` 并填写 `DEEPSEEK_API_KEY`（如果尚未创建 `.env`）。视觉问答还需要配置
 `VLM_API_KEY`、`VLM_BASE_URL`、`VLM_MODEL`（OpenAI 兼容的多模态 endpoint）。
 
-不依赖 Docker 和外部 API 的离线验证：
+不依赖 Docker 和外部 API 的离线验证默认使用仓库内置的合成示例
+`data/samples/sample_paper.pdf`：
 
 ```powershell
 python scripts\smoke.py
+# 也可以用真实论文验证
+python scripts\smoke.py --path data\raw\某篇论文.pdf
 ```
 
 ## 启动

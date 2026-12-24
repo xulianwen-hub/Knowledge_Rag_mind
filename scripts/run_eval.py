@@ -1,4 +1,4 @@
-"""运行 M7 评估集。"""
+"""运行 RAG 评估集。"""
 
 from __future__ import annotations
 
